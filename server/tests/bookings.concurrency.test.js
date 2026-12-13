@@ -1,7 +1,7 @@
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { db } = require('../src/db');
-const { resetDb, createUser, createEvent } = require('./helpers/fixtures');
+const { resetDb, createUsers, createEvent } = require('./helpers/fixtures');
 
 jest.setTimeout(60000);
 
@@ -13,7 +13,7 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   await resetDb();
-  users = await Promise.all(Array.from({ length: 50 }, () => createUser()));
+  users = await createUsers(50);
 });
 afterAll(async () => {
   server.close();

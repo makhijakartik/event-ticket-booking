@@ -23,6 +23,13 @@ async function createUser(role = 'USER') {
   return { user, auth: `Bearer ${token}` };
 }
 
+/** One at a time: many parallel inserts can deadlock MySQL and fail the setup. */
+async function createUsers(count) {
+  const users = [];
+  for (let i = 0; i < count; i += 1) users.push(await createUser());
+  return users;
+}
+
 /** Creates an event that starts in the far future unless overridden. */
 function createEvent(overrides = {}) {
   sequence += 1;
@@ -40,4 +47,4 @@ function createEvent(overrides = {}) {
   });
 }
 
-module.exports = { resetDb, createUser, createEvent };
+module.exports = { resetDb, createUser, createUsers, createEvent };

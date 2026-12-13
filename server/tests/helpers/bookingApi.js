@@ -1,6 +1,6 @@
 const request = require('supertest');
 const { db } = require('../../src/db');
-const { createUser } = require('./fixtures');
+const { createUser, createUsers } = require('./fixtures');
 
 /** Small client for the booking tests, bound to one running server. */
 function bookingApi(server) {
@@ -26,7 +26,6 @@ function bookingApi(server) {
   return { book, cancel, createSeatingEvent };
 }
 
-const createUsers = (count) => Promise.all(Array.from({ length: count }, () => createUser()));
 const countByStatus = (responses) =>
   responses.reduce((counts, { status }) => ({ ...counts, [status]: (counts[status] ?? 0) + 1 }), {});
 const eventRow = (id) =>
