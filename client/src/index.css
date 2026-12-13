@@ -1,25 +1,46 @@
 @import 'tailwindcss';
 
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --color-ink: #140f2d;
+}
+
 @layer base {
   body {
-    @apply bg-stone-50 text-slate-900 antialiased;
+    @apply bg-[#f6f4fb] text-slate-900 antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display tracking-tight;
   }
 }
 
 /* A utility, so the button variants below can reuse it with @apply. */
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-600 disabled:cursor-not-allowed disabled:opacity-45;
 }
 
 @layer components {
   .btn-primary {
-    @apply btn bg-rose-600 text-white enabled:hover:bg-rose-700;
+    @apply btn bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 text-white shadow-lg shadow-fuchsia-600/25 enabled:hover:-translate-y-0.5 enabled:hover:shadow-xl;
   }
   .btn-secondary {
-    @apply btn border border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-100;
+    @apply btn border border-slate-200 bg-white text-slate-700 enabled:hover:border-violet-300 enabled:hover:bg-violet-50 enabled:hover:text-violet-800;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 focus:outline-none;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100 focus:outline-none;
+  }
+  .card {
+    @apply rounded-3xl border border-white bg-white shadow-[0_10px_30px_-12px_rgba(40,20,90,0.18)];
+  }
+  /* The dark, glowing background used by the hero and the login page. */
+  .stage {
+    @apply bg-ink text-white;
+    background-image:
+      radial-gradient(60% 90% at 10% 0%, rgba(124, 58, 237, 0.55), transparent 60%),
+      radial-gradient(50% 80% at 90% 10%, rgba(219, 39, 119, 0.45), transparent 60%),
+      radial-gradient(60% 70% at 60% 110%, rgba(249, 115, 22, 0.35), transparent 60%);
   }
 }
 
@@ -39,5 +60,13 @@
 @keyframes draw {
   from {
     stroke-dashoffset: 24;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

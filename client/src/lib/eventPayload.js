@@ -13,6 +13,10 @@ export function toEventPayload(form, event) {
     category: text('category'),
     startsAt: new Date(text('startsAt')).toISOString(),
   };
+  const description = text('description').trim();
+  // Sent when editing even if empty, which removes the old text.
+  if (description || event) data.description = description;
+
   const seatingType = event ? event.seatingType ?? 'general' : text('seatingType');
   if (!event) data.seatingType = seatingType;
 

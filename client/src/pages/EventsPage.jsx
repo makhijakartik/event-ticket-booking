@@ -3,6 +3,8 @@ import { useAuth } from '../auth/AuthContext';
 import AddSeatsDialog from '../components/AddSeatsDialog';
 import Alert from '../components/Alert';
 import BookDialog from '../components/BookDialog';
+import DetailsDialog from '../components/DetailsDialog';
+import Icon from '../components/Icon';
 import EventCard from '../components/EventCard';
 import EventForm from '../components/EventForm';
 import SearchFilters from '../components/SearchFilters';
@@ -54,24 +56,45 @@ export default function EventsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Upcoming events</h1>
-        {isAdmin && (
-          <button className="btn-primary" onClick={() => open('form')}>
-            Add event
-          </button>
-        )}
-      </div>
-      <SearchFilters onSearch={(form) => setQuery(toSearchQuery(form))} />
+      <section className="stage -mt-2 space-y-6 rounded-[2rem] px-5 py-8 sm:px-10 sm:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="mb-2 text-sm font-bold tracking-[0.2em] text-orange-300 uppercase">
+              {isAdmin ? 'Manage your line-up' : 'Your next night out'}
+            </p>
+            <h1 className="text-4xl font-extrabold sm:text-5xl">Upcoming events</h1>
+            <p className="mt-2 max-w-md text-slate-300">
+              Concerts, match days, talks and theatre. Pick a seat before someone else does.
+            </p>
+          </div>
+          {isAdmin && (
+            <button className="btn bg-white text-ink hover:bg-orange-100" onClick={() => open('form')}>
+              <Icon name="plus" />
+              Add event
+            </button>
+          )}
+        </div>
+        <SearchFilters onSearch={(form) => setQuery(toSearchQuery(form))} />
+      </section>
       <Alert tone="success">{notice}</Alert>
       <Alert>{error || actionError}</Alert>
       {events === null && <p className="text-slate-500">Loading events…</p>}
-      {events?.length === 0 && !error && <p className="text-slate-500">No events found.</p>}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {events?.length === 0 && !error && (
+        <div className="card grid place-items-center gap-3 py-16 text-slate-500">
+          <Icon name="search" className="h-10 w-10 text-violet-300" />
+          <p>No events found.</p>
+        </div>
+      )}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {events?.map((event) => (
-          <EventCard key={event.id} event={event} onBook={isAdmin ? undefined : () => open('book', event)}>
+          <EventCard
+            key={event.id}
+            event={event}
+            onBook={isAdmin ? undefined : () => open('book', event)}
+            onDetails={() => open('details', event)}
+          >
             {isAdmin && (
-              <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+              <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-2">
                 <button className="btn-secondary col-span-3" onClick={() => open('tickets', event)}>
                   View tickets
                 </button>
@@ -90,6 +113,13 @@ export default function EventsPage() {
         ))}
       </div>
       {dialog?.type === 'book' && <Booking event={dialog.event} onClose={close} onBooked={done} />}
+      {dialog?.type === 'details' && (
+        <DetailsDialog
+          event={dialog.event}
+          onClose={close}
+          onBook={isAdmin ? undefined : () => open('book', dialog.event)}
+        />
+      )}
       {dialog?.type === 'tickets' && <TicketsDialog event={dialog.event} onClose={close} />}
       {dialog?.type === 'form' && <EventForm event={dialog.event} onClose={close} onSaved={done} />}
       {dialog?.type === 'seats' && <AddSeatsDialog event={dialog.event} onClose={close} onSaved={done} />}

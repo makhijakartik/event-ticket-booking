@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { toEventPayload } from '../lib/eventPayload';
+import { toDataUrl } from '../lib/image';
 import { CATEGORIES, capitalise } from '../lib/format';
 import { SEATING_TYPES, suggestedSeating, tierWord } from '../lib/seating';
 import Alert from './Alert';
@@ -24,17 +25,40 @@ export default function EventForm({ event, onClose, onSaved }) {
   const editing = Boolean(event);
   const seatingType = event ? event.seatingType ?? 'general' : chosenType ?? suggestedSeating(category);
 
+  /** Uploads or removes the picture, after the event itself is saved. */
+  async function saveImage(id, file, remove) {
+    if (file?.size) {
+      await api(`/events/${id}/image`, { method: 'PUT', body: { image: await toDataUrl(file) } });
+    } else if (remove) {
+      await api(`/events/${id}/image`, { method: 'DELETE' });
+    }
+  }
+
   async function submit(submitEvent) {
     submitEvent.preventDefault();
-    const body = toEventPayload(new FormData(submitEvent.currentTarget), event);
+    const form = new FormData(submitEvent.currentTarget);
+    const file = submitEvent.currentTarget.elements.image.files[0];
+    const body = toEventPayload(form, event);
+    const done = editing ? 'Event updated.' : 'Event added.';
     setBusy(true);
     setError('');
+    let saved;
     try {
-      await api(editing ? `/events/${event.id}` : '/events', { method: editing ? 'PUT' : 'POST', body });
-      onSaved(editing ? 'Event updated.' : 'Event added.');
+      saved = await api(editing ? `/events/${event.id}` : '/events', {
+        method: editing ? 'PUT' : 'POST',
+        body,
+      });
     } catch (failure) {
       setError(failure.message);
       setBusy(false);
+      return;
+    }
+    try {
+      await saveImage(saved.event.id, file, form.get('removeImage') === 'on');
+      onSaved(done);
+    } catch (failure) {
+      // The event exists now, so saving the form again would create it twice.
+      onSaved(`${done} The image was not saved: ${failure.message}`);
     }
   }
 
@@ -105,6 +129,32 @@ export default function EventForm({ event, onClose, onSaved }) {
               defaultValue={tier.price}
             />
           ))}
+        <Field
+          className="sm:col-span-2"
+          label="Description"
+          name="description"
+          as="textarea"
+          rows="4"
+          maxLength="2000"
+          placeholder="What should people know about this event?"
+          defaultValue={event?.description}
+        />
+        <Field
+          className="sm:col-span-2"
+          label="Event image"
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+        />
+        {event?.imageUrl && (
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <img src={event.imageUrl} alt="Current" className="h-16 w-24 rounded-lg object-cover" />
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" name="removeImage" />
+              Remove current image
+            </label>
+          </div>
+        )}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
             Close
