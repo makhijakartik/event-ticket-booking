@@ -50,6 +50,7 @@ describe('admin controls', () => {
       startsAt: new Date('2099-07-01T19:00').toISOString(),
       price: 750,
       seatsAvailable: 60,
+      seatingType: 'general',
     });
   });
 

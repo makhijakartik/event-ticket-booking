@@ -25,14 +25,19 @@ export default function EventCard({ event, onBook, children }) {
         <h2 className="text-lg leading-tight font-bold">{event.name}</h2>
         <p className="text-sm text-slate-600">{event.venue}</p>
         <p className="text-sm text-slate-600">{formatDateTime(event.startsAt)}</p>
+        {event.tiers && (
+          <p className="text-xs text-slate-500">
+            {event.tiers.map((tier) => `${tier.name} ${formatMoney(tier.price)}`).join(' · ')}
+          </p>
+        )}
         <div className="mt-auto flex items-end justify-between pt-3">
-          <p className="text-xl font-black">{formatMoney(event.price)}</p>
+          <p className="text-xl font-black">{`${event.tiers ? 'from ' : ''}${formatMoney(event.price)}`}</p>
           <p className={`text-sm ${few ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
             {soldOut ? 'No seats left' : `${few ? 'Only ' : ''}${plural(event.seatsAvailable, 'seat')} left`}
           </p>
         </div>
         <button className="btn-primary w-full" disabled={soldOut || started} onClick={() => onBook(event)}>
-          {started ? 'Started' : soldOut ? 'Sold out' : 'Book'}
+          {started ? 'Started' : soldOut ? 'Sold out' : event.seatingType === 'seatmap' ? 'Choose seats' : 'Book'}
         </button>
         {children}
       </div>

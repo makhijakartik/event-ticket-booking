@@ -6,8 +6,13 @@ import BookDialog from '../components/BookDialog';
 import EventCard from '../components/EventCard';
 import EventForm from '../components/EventForm';
 import SearchFilters from '../components/SearchFilters';
+import SeatMapDialog from '../components/SeatMapDialog';
 import { toSearchQuery } from '../lib/searchQuery';
 import { useEvents } from './useEvents';
+
+/** Seat maps need their own dialog; the other types share one. */
+const Booking = (props) =>
+  props.event.seatingType === 'seatmap' ? <SeatMapDialog {...props} /> : <BookDialog {...props} />;
 
 export default function EventsPage() {
   const [query, setQuery] = useState('');
@@ -77,7 +82,7 @@ export default function EventsPage() {
           </EventCard>
         ))}
       </div>
-      {dialog?.type === 'book' && <BookDialog event={dialog.event} onClose={close} onBooked={done} />}
+      {dialog?.type === 'book' && <Booking event={dialog.event} onClose={close} onBooked={done} />}
       {dialog?.type === 'form' && <EventForm event={dialog.event} onClose={close} onSaved={done} />}
       {dialog?.type === 'seats' && <AddSeatsDialog event={dialog.event} onClose={close} onSaved={done} />}
     </div>

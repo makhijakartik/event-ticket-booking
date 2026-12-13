@@ -1,21 +1,24 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { formatDateTime, formatMoney, plural } from '../lib/format';
+import { newKey } from '../lib/idempotencyKey';
 import Alert from './Alert';
+import BookingFooter from './BookingFooter';
 import Field from './Field';
 import Modal from './Modal';
 
-const newKey = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-
-/** Choose a ticket count, see the total, confirm. */
+/** General and tiered events: choose a tier (if any) and a ticket count. */
 export default function BookDialog({ event, onClose, onBooked }) {
   const { api } = useAuth();
+  const tiered = event.seatingType === 'tiered';
   const [tickets, setTickets] = useState('1');
+  const [tierId, setTierId] = useState(() => event.tiers?.find((t) => t.seatsAvailable > 0)?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // One key per opened box: retries and double clicks cannot book twice.
   const [key, setKey] = useState(newKey);
   const count = Number(tickets);
+  const tier = tiered ? event.tiers.find((t) => t.id === tierId) : null;
+  const price = tier ? tier.price : event.price;
 
   async function submit(submitEvent) {
     submitEvent.preventDefault();
@@ -24,7 +27,7 @@ export default function BookDialog({ event, onClose, onBooked }) {
     try {
       await api(`/events/${event.id}/book`, {
         method: 'POST',
-        body: { tickets: count },
+        body: { tickets: count, ...(tiered && { tierId }) },
         headers: { 'Idempotency-Key': key },
       });
       onBooked(`Booked ${plural(count, 'ticket')} for ${event.name}.`);
@@ -41,11 +44,29 @@ export default function BookDialog({ event, onClose, onBooked }) {
           {event.venue} · {formatDateTime(event.startsAt)}
         </p>
         <Alert>{error}</Alert>
+        {tiered && (
+          <Field
+            label="Tier"
+            as="select"
+            value={tierId}
+            onChange={(change) => {
+              setTierId(Number(change.target.value));
+              setKey(newKey());
+            }}
+          >
+            {event.tiers.map((option) => (
+              <option key={option.id} value={option.id} disabled={option.seatsAvailable === 0}>
+                {option.name} · {formatMoney(option.price)} ·{' '}
+                {option.seatsAvailable === 0 ? 'sold out' : `${option.seatsAvailable} left`}
+              </option>
+            ))}
+          </Field>
+        )}
         <Field
           label="Tickets"
           type="number"
           min="1"
-          max={event.seatsAvailable}
+          max={tier ? tier.seatsAvailable : event.seatsAvailable}
           step="1"
           required
           value={tickets}
@@ -54,18 +75,7 @@ export default function BookDialog({ event, onClose, onBooked }) {
             setKey(newKey());
           }}
         />
-        <p className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold">
-          <span>Total</span>
-          <span>{count > 0 ? formatMoney(count * event.price) : '—'}</span>
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Close
-          </button>
-          <button className="btn-primary" disabled={busy}>
-            {busy ? 'Booking…' : 'Confirm booking'}
-          </button>
-        </div>
+        <BookingFooter total={count > 0 ? count * price : null} busy={busy} onClose={onClose} />
       </form>
     </Modal>
   );

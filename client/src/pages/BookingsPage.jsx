@@ -55,7 +55,10 @@ export default function BookingsPage() {
                   {booking.event.venue} · {formatDateTime(booking.event.startsAt)}
                 </p>
                 <p className="text-sm text-slate-500">
-                  {plural(booking.tickets, 'ticket')} · Booked {formatDateTime(booking.bookedAt)}
+                  {plural(booking.tickets, 'ticket')}
+                  {booking.tierName && ` · ${booking.tierName}`}
+                  {booking.seats && ` · ${booking.seats.join(', ')}`} · Booked{' '}
+                  {formatDateTime(booking.bookedAt)}
                 </p>
               </div>
               <p className="text-lg font-black">{formatMoney(booking.totalPrice)}</p>
