@@ -3,9 +3,10 @@ const { validate } = require('../shared/validate');
 const { parseId } = require('../shared/parseId');
 const { createEventSchema, updateEventSchema, addSeatsSchema } = require('./event.schemas');
 const { searchSchema } = require('./search.schema');
+const { bookSchema } = require('../bookings/booking.schemas');
 
 /** HTTP layer for /api/events. Every route needs a logged-in user. */
-function createEventRouter({ eventService, authenticate, requireAdmin }) {
+function createEventRouter({ eventService, bookingService, authenticate, requireAdmin }) {
   const router = Router();
   router.use(authenticate);
 
@@ -26,6 +27,13 @@ function createEventRouter({ eventService, authenticate, requireAdmin }) {
     const id = parseId(req.params.id, 'Event');
     const { seats } = validate(addSeatsSchema, req.body);
     res.json({ event: await eventService.addSeats(id, seats) });
+  });
+
+  router.post('/:id/book', async (req, res) => {
+    const eventId = parseId(req.params.id, 'Event');
+    const { tickets } = validate(bookSchema, req.body);
+    const booking = await bookingService.book({ userId: req.user.id, eventId, tickets });
+    res.status(201).json({ booking });
   });
 
   router.put('/:id', requireAdmin, async (req, res) => {
