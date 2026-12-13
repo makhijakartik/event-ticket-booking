@@ -1,5 +1,6 @@
 /** Converts a stored booking to the API form. */
-function toPublicBooking({ id, eventId, tickets, totalPaise, status, bookedAt, tier, seatLabels }) {
+function toPublicBooking(booking) {
+  const { id, eventId, tickets, totalPaise, status, bookedAt, tier, seatLabels } = booking;
   return {
     id,
     eventId,
@@ -9,7 +10,21 @@ function toPublicBooking({ id, eventId, tickets, totalPaise, status, bookedAt, t
     bookedAt,
     ...(tier && { tierName: tier.name }),
     ...(seatLabels && { seats: seatLabels.split('\n') }),
+    ticketIds: booking.issuedTickets.map((ticket) => ticket.code),
   };
 }
 
-module.exports = { toPublicBooking };
+/** One row of the admin's ticket list. */
+const toTicketRow = ({ code, seatLabel, booking }) => ({
+  ticketId: code,
+  userId: booking.user.id,
+  userName: booking.user.name,
+  userEmail: booking.user.email,
+  bookingId: booking.id,
+  tierName: booking.tier?.name ?? null,
+  seat: seatLabel,
+  status: booking.status.toLowerCase(),
+  bookedAt: booking.bookedAt,
+});
+
+module.exports = { toPublicBooking, toTicketRow };

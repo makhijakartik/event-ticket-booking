@@ -28,6 +28,10 @@ function createEventRouter({
     res.json({ tiers: await eventService.seatLayout(parseId(req.params.id, 'Event')) });
   });
 
+  router.get('/:id/tickets', requireAdmin, async (req, res) => {
+    res.json({ tickets: await bookingService.listTickets(parseId(req.params.id, 'Event')) });
+  });
+
   router.post('/', requireAdmin, async (req, res) => {
     const event = await eventService.create(validate(createEventSchema, req.body));
     res.status(201).json({ event });

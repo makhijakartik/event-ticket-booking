@@ -2,7 +2,8 @@ const { AppError } = require('../shared/errors');
 const { retryOnConflict, VersionConflict } = require('../shared/optimistic');
 const { TRANSACTION_OPTIONS } = require('../shared/transaction');
 const { assertCancellable } = require('./booking.rules');
-const { toPublicBooking } = require('./booking.mapper');
+const { toPublicBooking, toTicketRow } = require('./booking.mapper');
+const { BOOKING_DETAILS } = require('./tickets');
 const { cancelInTransaction } = require('./cancelBooking');
 const { bookGeneral } = require('./strategies/general');
 const { bookTiered } = require('./strategies/tiered');
@@ -39,7 +40,7 @@ function createBookingService({ db, now }) {
         where: { userId },
         orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
         include: {
-          tier: true,
+          ...BOOKING_DETAILS,
           event: { select: { id: true, code: true, name: true, venue: true, startsAt: true } },
         },
       });
@@ -50,10 +51,24 @@ function createBookingService({ db, now }) {
       }));
     },
 
+    /** Every ticket issued for an event, with who booked it. */
+    async listTickets(eventId) {
+      const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true } });
+      if (!event) throw new AppError(404, 'Event not found');
+      const tickets = await db.ticket.findMany({
+        where: { booking: { eventId } },
+        orderBy: { id: 'asc' },
+        include: {
+          booking: { include: { tier: true, user: { select: { id: true, name: true, email: true } } } },
+        },
+      });
+      return tickets.map(toTicketRow);
+    },
+
     async cancel({ userId, bookingId }) {
       const booking = await db.booking.findUnique({
         where: { id: bookingId },
-        include: { event: true, tier: true },
+        include: { event: true, ...BOOKING_DETAILS },
       });
       assertCancellable(booking, userId, now());
 

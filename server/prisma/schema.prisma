@@ -70,6 +70,7 @@ model Booking {
   // Kept on the booking because cancelling frees the seats.
   seatLabels     String?       @db.Text
   seats          Seat[]
+  issuedTickets  Ticket[]
   user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
@@ -101,4 +102,13 @@ model Seat {
   booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
   @@unique([tierId, row, number])
+}
+
+/// One admission. A booking of three tickets has three of these.
+model Ticket {
+  id        Int     @id @default(autoincrement())
+  code      String  @unique
+  bookingId Int
+  seatLabel String?
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }

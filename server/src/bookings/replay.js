@@ -1,4 +1,5 @@
 const { AppError } = require('../shared/errors');
+const { newTickets, BOOKING_DETAILS } = require('./tickets');
 
 /**
  * The earlier booking made with this idempotency key, if this request is a repeat.
@@ -11,7 +12,7 @@ async function findReplay(client, { userId, eventId, idempotencyKey }, selection
   if (!idempotencyKey) return null;
   const booking = await client.booking.findUnique({
     where: { userId_idempotencyKey: { userId, idempotencyKey } },
-    include: { tier: true },
+    include: BOOKING_DETAILS,
   });
   if (booking && (booking.eventId !== eventId || booking.selection !== selection)) {
     throw new AppError(409, 'This Idempotency-Key was used for a different booking');
@@ -19,7 +20,7 @@ async function findReplay(client, { userId, eventId, idempotencyKey }, selection
   return booking;
 }
 
-/** Saves a confirmed booking. */
+/** Saves a confirmed booking together with its ticket IDs. */
 const createBooking = (tx, request, data) =>
   tx.booking.create({
     data: {
@@ -27,8 +28,9 @@ const createBooking = (tx, request, data) =>
       eventId: request.eventId,
       idempotencyKey: request.idempotencyKey,
       ...data,
+      issuedTickets: { createMany: { data: newTickets(data.tickets, data.seatLabels) } },
     },
-    include: { tier: true },
+    include: BOOKING_DETAILS,
   });
 
 /** Every booking also reduces the event's total, which the database calculates itself. */
