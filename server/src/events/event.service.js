@@ -55,6 +55,16 @@ function createEventService({ db, now }) {
       }
     },
 
+    async addSeats(id, seats) {
+      try {
+        // The database does the addition, so simultaneous changes are never lost.
+        const data = { seatsAvailable: { increment: seats }, version: { increment: 1 } };
+        return toPublicEvent(await db.event.update({ where: { id }, data }));
+      } catch (error) {
+        throw toAppError(error);
+      }
+    },
+
     async remove(id) {
       try {
         await db.event.delete({ where: { id } });

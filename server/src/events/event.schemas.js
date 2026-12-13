@@ -44,4 +44,6 @@ const updateEventSchema = z
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to update');
 
-module.exports = { createEventSchema, updateEventSchema, wholeNumber, CATEGORIES, MAX_SEATS };
+const addSeatsSchema = z.object({ seats: wholeNumber('Seats', 1, MAX_SEATS) });
+
+module.exports = { createEventSchema, updateEventSchema, addSeatsSchema, wholeNumber, CATEGORIES, MAX_SEATS };
