@@ -6,6 +6,7 @@ const { createAuthMiddleware } = require('./auth/auth.middleware');
 const { createEventService } = require('./events/event.service');
 const { createEventRouter } = require('./events/event.routes');
 const { createBookingService } = require('./bookings/booking.service');
+const { createBookingRouter } = require('./bookings/booking.routes');
 const { errorHandler } = require('./shared/errorHandler');
 
 /**
@@ -36,6 +37,7 @@ function createApp({
   const eventService = createEventService({ db, now });
   const bookingService = createBookingService({ db, now });
   app.use('/api/events', createEventRouter({ eventService, bookingService, ...guards }));
+  app.use('/api/bookings', createBookingRouter({ bookingService, ...guards }));
 
   app.use(errorHandler);
   return app;

@@ -1,5 +1,5 @@
 const { AppError } = require('../shared/errors');
-const { assertBookable } = require('./booking.rules');
+const { assertBookable, assertCancellable } = require('./booking.rules');
 const { toPublicBooking } = require('./booking.mapper');
 const { retryOnConflict, VersionConflict } = require('../shared/optimistic');
 
@@ -58,6 +58,46 @@ function createBookingService({ db, now }) {
   }
 
   return {
+    async listForUser(userId) {
+      const bookings = await db.booking.findMany({
+        where: { userId },
+        orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
+        include: {
+          event: { select: { id: true, code: true, name: true, venue: true, startsAt: true } },
+        },
+      });
+      return bookings.map((booking) => ({
+        ...toPublicBooking(booking),
+        event: booking.event,
+        cancellable: booking.status === 'CONFIRMED' && booking.event.startsAt > now(),
+      }));
+    },
+
+    async cancel({ userId, bookingId }) {
+      const booking = await db.booking.findUnique({
+        where: { id: bookingId },
+        include: { event: true },
+      });
+      assertCancellable(booking, userId, now());
+
+      await retryOnConflict(() =>
+        db.$transaction(async (tx) => {
+          // The status condition lets only one of several simultaneous cancels through.
+          const { count } = await tx.booking.updateMany({
+            where: { id: bookingId, status: 'CONFIRMED' },
+            data: { status: 'CANCELLED' },
+          });
+          if (count === 0) throw new AppError(409, 'This booking is already cancelled');
+
+          await tx.event.update({
+            where: { id: booking.eventId },
+            data: { seatsAvailable: { increment: booking.tickets }, version: { increment: 1 } },
+          });
+        }, TRANSACTION_OPTIONS),
+      );
+      return toPublicBooking({ ...booking, status: 'CANCELLED' });
+    },
+
     /** @returns {Promise<{ booking: object, replayed: boolean }>} */
     async book(request) {
       const { booking, replayed } = await retryOnConflict(() => attemptBooking(request));
