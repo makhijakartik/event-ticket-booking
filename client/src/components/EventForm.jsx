@@ -65,6 +65,7 @@ export default function EventForm({ event, onClose, onSaved }) {
           label="Date and time"
           name="startsAt"
           type="datetime-local"
+          min={toLocalInput(new Date())}
           required
           defaultValue={event && toLocalInput(event.startsAt)}
         />

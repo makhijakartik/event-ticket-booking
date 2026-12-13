@@ -5,6 +5,11 @@ const { seatLabel, seatRows, MAX_ROWS } = require('./seats');
 
 const WITH_TIERS = { tiers: { orderBy: { id: 'asc' } } };
 
+/** An event must be saved with a start time that is still ahead. */
+function assertInFuture(startsAt, now) {
+  if (startsAt <= now) throw new AppError(400, 'Date and time must be in the future');
+}
+
 /** Turns database constraint errors into messages the client can act on. */
 function toAppError(error) {
   if (error.code === 'P2002') return new AppError(409, 'An event with this code already exists');
@@ -121,6 +126,7 @@ function createEventService({ db, now }) {
     },
 
     async create(input) {
+      assertInFuture(input.startsAt, now());
       try {
         const data = toNewEvent(input);
         return toPublicEvent(await db.event.create({ data, include: WITH_TIERS }));
@@ -130,6 +136,7 @@ function createEventService({ db, now }) {
     },
 
     async update(id, { price, tiers, ...details }) {
+      if (details.startsAt) assertInFuture(details.startsAt, now());
       try {
         return await db.$transaction(async (tx) => {
           const event = await findEvent(tx, id);
