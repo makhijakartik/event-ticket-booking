@@ -4,6 +4,20 @@ on: [push, pull_request]
 jobs:
   server:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+          MYSQL_DATABASE: event_booking
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-retries=20
+    env:
+      DATABASE_URL: mysql://root:ci-only-password@127.0.0.1:3306/event_booking
     defaults:
       run:
         working-directory: server
@@ -15,4 +29,5 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - run: npx prisma generate
       - run: npm test
