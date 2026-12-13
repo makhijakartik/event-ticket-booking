@@ -19,12 +19,15 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Event history</h1>
+      <section className="stage rounded-[2rem] px-6 py-8 sm:px-10">
+        <h1 className="text-4xl font-extrabold">Event history</h1>
+        <p className="mt-1 text-slate-300">What has already happened, and what it earned.</p>
+      </section>
       <Alert>{error}</Alert>
       {events === null && !error && <p className="text-slate-500">Loading history…</p>}
       {events?.length === 0 && <p className="text-slate-500">No past events yet.</p>}
       {events?.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="card overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="border-b border-slate-200 text-xs text-slate-500 uppercase">
               <tr>

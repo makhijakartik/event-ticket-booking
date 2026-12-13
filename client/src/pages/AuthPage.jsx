@@ -3,6 +3,9 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Alert from '../components/Alert';
 import Field from '../components/Field';
+import Icon from '../components/Icon';
+import Logo from '../components/Logo';
+import { capitalise } from '../lib/format';
 
 const COPY = {
   login: {
@@ -41,14 +44,31 @@ export default function AuthPage({ mode }) {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-900 px-4">
-      <div className="w-full max-w-sm">
-        <p className="mb-1 text-center text-3xl font-black tracking-tight text-white">
-          Marquee<span className="text-rose-500">.</span>
-        </p>
-        <p className="mb-6 text-center text-sm text-slate-400">Concerts, sport, theatre and more</p>
-        <form key={mode} onSubmit={submit} className="space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-          <h1 className="text-xl font-bold">{copy.title}</h1>
+    <main className="grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
+      <section className="stage flex flex-col justify-between gap-10 p-8 lg:p-14">
+        <Logo />
+        <div>
+          <p className="font-display text-4xl leading-[1.05] font-extrabold sm:text-6xl">
+            Be there when
+            <span className="block bg-gradient-to-r from-violet-300 via-fuchsia-300 to-orange-300 bg-clip-text text-transparent">
+              the lights go up.
+            </span>
+          </p>
+          <ul className="mt-8 flex flex-wrap gap-2">
+            {['concert', 'sports', 'theatre', 'conference'].map((category) => (
+              <li key={category} className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">
+                <Icon name={category} />
+                {capitalise(category)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="hidden text-sm text-slate-400 lg:block">Pick your seat. Hold it. It's yours.</p>
+      </section>
+
+      <div className="grid place-items-center px-4 py-10">
+        <form key={mode} onSubmit={submit} className="card w-full max-w-sm space-y-4 p-8">
+          <h1 className="text-3xl font-extrabold text-ink">{copy.title}</h1>
           <Alert>{error}</Alert>
           {mode === 'register' && <Field label="Name" name="name" required autoComplete="name" />}
           <Field label="Email" name="email" type="email" required autoComplete="email" />
@@ -65,7 +85,7 @@ export default function AuthPage({ mode }) {
           </button>
           <p className="text-center text-sm text-slate-600">
             {copy.prompt}{' '}
-            <Link className="font-semibold text-rose-600 hover:underline" to={copy.link[0]}>
+            <Link className="font-bold text-violet-700 hover:underline" to={copy.link[0]}>
               {copy.link[1]}
             </Link>
           </p>
