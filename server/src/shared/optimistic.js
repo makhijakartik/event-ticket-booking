@@ -5,8 +5,12 @@ class VersionConflict extends Error {}
 
 const MAX_ATTEMPTS = 100;
 
-// P2034: the database aborted the transaction (write conflict or deadlock).
-const isRetryable = (error) => error instanceof VersionConflict || error.code === 'P2034';
+// The database aborted the transaction (write conflict or deadlock). Raw queries
+// report MySQL's own deadlock number instead of Prisma's P2034.
+const isDeadlock = (error) =>
+  error.code === 'P2034' || (error.code === 'P2010' && String(error.meta?.code) === '1213');
+
+const isRetryable = (error) => error instanceof VersionConflict || isDeadlock(error);
 
 // A short random pause spreads out requests that collided.
 const pause = () => new Promise((resolve) => setTimeout(resolve, Math.random() * 20));

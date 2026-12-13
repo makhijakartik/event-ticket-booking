@@ -34,12 +34,12 @@ function createEventRouter({ eventService, bookingService, authenticate, require
 
   router.post('/:id/book', async (req, res) => {
     const eventId = parseId(req.params.id, 'Event');
-    const { tickets } = validate(bookSchema, req.body);
+    const selection = validate(bookSchema, req.body);
     const idempotencyKey = validate(idempotencyKeySchema, req.get('Idempotency-Key') || '');
     const { booking, replayed } = await bookingService.book({
       userId: req.user.id,
       eventId,
-      tickets,
+      ...selection,
       idempotencyKey: idempotencyKey || undefined,
     });
     res.status(replayed ? 200 : 201).json({ booking });
