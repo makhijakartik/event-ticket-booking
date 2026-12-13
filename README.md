@@ -2,6 +2,8 @@
 
 A full-stack ticket booking app built as a TDD kata. Admins publish events; users search them, pick seats, pay (simulated) and manage their bookings. The main engineering focus is that **the same seat can never be sold twice**, however many people click at once.
 
+**Live app:** https://event-ticket-booking-production-cfaf3a7e.up.railway.app (register to try it; hosted on a Railway trial, so it may stop after 30 days)
+
 ![Events page](docs/screenshots/events.png)
 
 ## Contents
