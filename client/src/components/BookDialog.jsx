@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import { formatDateTime, formatMoney, plural } from '../lib/format';
 import { newKey } from '../lib/idempotencyKey';
 import Alert from './Alert';
+import AlreadyBooked from './AlreadyBooked';
 import BookingFooter from './BookingFooter';
 import Field from './Field';
 import Modal from './Modal';
@@ -43,6 +44,7 @@ export default function BookDialog({ event, onClose, onBooked }) {
         <p className="text-sm text-slate-600">
           {event.venue} · {formatDateTime(event.startsAt)}
         </p>
+        <AlreadyBooked eventId={event.id} />
         <Alert>{error}</Alert>
         {tiered && (
           <Field
