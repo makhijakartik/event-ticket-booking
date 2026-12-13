@@ -2,23 +2,36 @@
 
 A full-stack ticket booking app built as a TDD kata. Admins publish events; users search them, pick seats, pay (simulated) and manage their bookings. The main engineering focus is that **the same seat can never be sold twice**, however many people click at once.
 
-**Live app:** https://event-ticket-booking-production-cfaf3a7e.up.railway.app (register to try it; hosted on a Railway trial, so it may stop after 30 days)
+> [!IMPORTANT]
+> ### 🎥 [Watch the walkthrough video](https://kommodo.ai/recordings/ihcMVjNqojEtCS0pZDF1)
+> Explains pessimistic and optimistic locking and all three booking types.
+>
+> ### 🚀 [Open the live app](https://event-ticket-booking-production-cfaf3a7e.up.railway.app)
+> Register to try it. It runs on a Railway trial, so it may stop after 30 days.
 
 ![Events page](docs/screenshots/events.png)
 
 ## Contents
 
+- [How it works](#how-it-works)
 - [Features](#features)
+- [The three booking types](#the-three-booking-types)
+- [Optimistic and pessimistic locking](#optimistic-and-pessimistic-locking)
 - [Tech stack](#tech-stack)
-- [Setup](#setup)
-- [Deployment](#deployment)
+- [Run it locally](#run-it-locally)
 - [Tests](#tests)
-- [Concurrency](#concurrency)
+- [Deployment](#deployment)
 - [API](#api)
 - [Design decisions](#design-decisions)
 - [Known limits](#known-limits)
 - [Screenshots](#screenshots)
 - [My AI Usage](#my-ai-usage)
+
+**Other documents:** [test report](docs/TEST_REPORT.md) · [workflow diagram](docs/workflow.png) · [AI chat history](prompts/)
+
+## How it works
+
+![Workflow: log in, then the admin path or the user path through booking, payment and cancellation](docs/workflow.png)
 
 ## Features
 
@@ -45,6 +58,114 @@ A full-stack ticket booking app built as a TDD kata. Admins publish events; user
 - History of past events with seats sold and revenue.
 - Admins manage events and cannot book tickets.
 
+## The three booking types
+
+The admin chooses one type when creating an event. It decides what the user picks and how the booking is protected.
+
+| | General | Tiered | Seat map |
+| --- | --- | --- | --- |
+| Typical event | Concert, conference | Stadium | Theatre |
+| The admin sets | One price, number of seats | Tiers, each with a price and number of places | Sections, each with a price, rows and seats per row |
+| The user picks | How many tickets | A tier, then how many tickets | The exact seats, such as Premium A1 |
+| What two buyers can clash over | The event's seat count | One tier's seat count | A particular seat |
+| Locking | Optimistic, on the event | Optimistic, on the tier | Pessimistic, on the seat rows |
+| Admin adds capacity by | Adding seats | Adding places to a tier | Adding rows to a section |
+| Code | [general.js](server/src/bookings/strategies/general.js) | [tiered.js](server/src/bookings/strategies/tiered.js) | [seatmap.js](server/src/bookings/strategies/seatmap.js) |
+
+| General | Tiered | Seat map |
+| --- | --- | --- |
+| ![General booking](docs/screenshots/book-dialog.png) | ![Tiered booking](docs/screenshots/tier-booking.png) | ![Seat map](docs/screenshots/seat-map.png) |
+
+## Optimistic and pessimistic locking
+
+### The problem
+
+Two requests read "1 seat left", both decide to sell it, and the seat is sold twice. An early version without protection let all 50 simultaneous requests succeed on an event with only 10 seats.
+
+Both kinds of lock prevent this. They differ in **when** they protect the data.
+
+| | Optimistic | Pessimistic |
+| --- | --- | --- |
+| Assumes | A clash is unlikely | A clash is likely, or costly to redo |
+| How | Read freely, then write only if nothing changed in between | Lock the rows first, then read and write |
+| The second buyer | Finds the data changed and retries | Waits, then sees the result of the first |
+| Cost | Repeated attempts when many people clash | Requests queue, and deadlocks need care |
+| Used here for | General and tiered | Seat map |
+
+### Optimistic: general and tiered events
+
+Each event and each tier has a `version` number. The write applies only if the version is still the one that was read:
+
+```sql
+UPDATE Event
+SET seatsAvailable = seatsAvailable - 2, version = version + 1
+WHERE id = 1 AND version = 7;   -- 0 rows changed means someone else got there first
+```
+
+```mermaid
+sequenceDiagram
+    participant A as Asha
+    participant DB as MySQL
+    participant B as Ben
+    A->>DB: Read the event (1 seat left, version 7)
+    B->>DB: Read the event (1 seat left, version 7)
+    A->>DB: Take 1 seat if the version is still 7
+    DB-->>A: 1 row changed, booked (version is now 8)
+    B->>DB: Take 1 seat if the version is still 7
+    DB-->>B: 0 rows changed
+    B->>DB: Read again (0 seats left)
+    DB-->>B: Sold out
+```
+
+A request that loses reads again and retries after a short random pause, up to 100 times ([optimistic.js](server/src/shared/optimistic.js)). Tiered events keep a version **per tier**, so people buying Pavilion never force people buying North Stand to retry. The event's total is also reduced, with a plain decrement.
+
+**Why optimistic here:** there is only one counter to protect, the write is very short, and no request holds a lock while it is still deciding.
+
+### Pessimistic: seat maps
+
+The chosen seats are locked **before** they are checked:
+
+```sql
+SELECT id, bookingId FROM Seat WHERE id IN (11, 12) ORDER BY id FOR UPDATE;
+```
+
+```mermaid
+sequenceDiagram
+    participant A as Asha
+    participant DB as MySQL
+    participant B as Ben
+    A->>DB: Lock seat A1
+    DB-->>A: Locked, the seat is free
+    B->>DB: Lock seat A1
+    Note over B,DB: Ben waits
+    A->>DB: Book A1 and commit
+    DB-->>B: Lock granted, A1 is taken
+    DB-->>B: "Already booked: Premium A1"
+```
+
+**Why pessimistic here:** a clash is about specific seats. Retrying cannot help, because the seat is gone, so the second buyer should wait a moment and be told exactly which seat they lost. Either every chosen seat is booked or none is.
+
+**Avoiding deadlocks:** seats are always locked in ID order, and tables are updated in one fixed order (seats, tiers, event). If the database still reports a deadlock, the booking is retried.
+
+### Other protections
+
+| Risk | Protection |
+| --- | --- |
+| Double click or network retry books twice | An `Idempotency-Key` header returns the first booking again |
+| Two quick cancels return the same seats twice | Status changes from `CONFIRMED` to `CANCELLED` only once |
+| Payment and hold expiry happen together | Both claim the `PENDING` booking by its status, so only one wins |
+| Admin adds seats while people book | The change also bumps the version |
+
+The locks live in the database, so they still work if several copies of the server run.
+
+### The 60-second payment hold
+
+A database lock lasts milliseconds; it would be wrong to keep a transaction open while someone types card details. So **Confirm booking** uses the locks above to save a `PENDING` booking with an expiry time, which takes the places. Others see them as held. Paying turns it into `CONFIRMED` and issues ticket IDs; cancelling or running out of time gives the places back.
+
+Payment is **simulated**: no money moves and no card data is collected.
+
+![A seat held by another user shown in amber](docs/screenshots/seat-held.png)
+
 ## Tech stack
 
 | Part | Choice |
@@ -64,45 +185,128 @@ prompts/  AI chat history
 
 Routes handle HTTP, services hold the business rules, and each seating type has its own booking strategy (`server/src/bookings/strategies/`). The database client and the clock are passed into the app, so tests can control both.
 
-## Setup
+## Run it locally
 
-**You need:** Node.js 22 or newer and Docker (for MySQL).
+### What you need
 
-### 1. Database
+| Tool | Version | Check with |
+| --- | --- | --- |
+| [Node.js](https://nodejs.org/) (includes npm) | 22 or newer | `node -v` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Any recent version, **running** | `docker compose version` |
+| [Git](https://git-scm.com/) | Any | `git --version` |
+
+Ports 3307, 4000 and 5173 must be free. The commands work in PowerShell, macOS and Linux shells. In the old Windows Command Prompt, use `copy` in place of `cp`.
+
+### 1. Get the code
 
 ```bash
-cp .env.example .env                 # then set MYSQL_ROOT_PASSWORD
-docker compose up -d                 # MySQL on 127.0.0.1:3307
+git clone https://github.com/makhijakartik/event-ticket-booking.git
+cd event-ticket-booking
 ```
 
-Wait until `docker compose ps` shows the database as healthy.
+### 2. Start the database
 
-### 2. Backend
+```bash
+cp .env.example .env
+```
+
+Open `.env` and set `MYSQL_ROOT_PASSWORD`. Use letters and numbers only, because the password also goes into a connection address. Then:
+
+```bash
+docker compose up -d
+docker compose ps          # wait until the status says "healthy"
+```
+
+### 3. Configure and start the backend
 
 ```bash
 cd server
-cp .env.example .env                 # set the same password, a JWT secret and your admin login
-npm install
-npx prisma migrate deploy            # create the tables
-npx prisma generate
-npm run seed:admin                   # creates the admin from server/.env
-npm run seed:demo                    # optional sample events
-npm run dev                          # http://localhost:4000
+cp .env.example .env
 ```
 
-### 3. Frontend (second terminal)
+Open `server/.env` and set:
+
+| Setting | Value |
+| --- | --- |
+| `DATABASE_URL` | Replace `change-me` with your password from step 2 |
+| `JWT_SECRET` | Any long random text |
+| `PORT` | Leave as `4000` |
+| `ADMIN_EMAIL` | The admin login you want |
+| `ADMIN_PASSWORD` | A password of 8 or more characters |
+
+```bash
+npm install
+npx prisma migrate deploy  # creates the database tables
+npx prisma generate        # creates the database client
+npm run seed:admin         # creates your admin account
+npm run seed:demo          # optional: sample events of all three types
+npm run dev
+```
+
+Leave it running. It should print `API listening on port 4000`.
+
+### 4. Start the frontend
+
+In a **second terminal**, from the project folder:
 
 ```bash
 cd client
 npm install
-npm run dev                          # http://localhost:5173
+npm run dev
 ```
 
-Open http://localhost:5173. Register to get a normal user, or log in with the admin email and password from `server/.env`. Registration can never create an admin.
+Open **http://localhost:5173**.
+
+### 5. Try it
+
+1. Log in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create and manage events. Admins cannot book.
+2. Log out and register a normal user, then book one event of each type.
+3. To see locking: log in as two users in two browsers (or one normal and one private window), open the same seat-map event, and confirm the same seat in one and then the other.
+
+### Stopping and starting again
+
+Press `Ctrl+C` in both terminals, then run `docker compose stop` in the project folder. Your data is kept. Next time, run `docker compose up -d` and `npm run dev` in `server` and in `client`.
+
+### If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| `set MYSQL_ROOT_PASSWORD in .env` | Create `.env` in the project folder (step 2) |
+| Docker cannot connect | Start Docker Desktop and wait until it is ready |
+| `Authentication failed` or `Can't reach database server` | Check that the database is healthy and that both `.env` files have the same password. The password is fixed when the database is first created; `docker compose down -v` deletes the data so it can be set again |
+| The page loads but nothing works | The backend is not running (step 3) |
+| Port already in use | Close the program using it, or an earlier copy of this app |
+
+### Using your own MySQL instead of Docker
+
+Skip step 2, and point `DATABASE_URL` at a MySQL 8 server with a user that may create databases.
+
+## Tests
+
+The database must be running (step 2) and `server/.env` must exist. API tests use a separate `event_booking_test` database, which is created automatically, so your own data is not touched.
+
+```bash
+cd server
+npm test                   # or: npm run test:coverage
+```
+
+```bash
+cd client
+npm test                   # or: npm run test:coverage
+```
+
+| Suite | Tests | Line coverage |
+| --- | --- | --- |
+| Backend | 192 passing | 99% |
+| Frontend | 48 passing | 88.54% |
+
+Full list and coverage table: [docs/TEST_REPORT.md](docs/TEST_REPORT.md). The locking behaviour is tested with simultaneous requests, for example 50 people asking for 10 seats ([bookings.concurrency.test.js](server/tests/bookings.concurrency.test.js), [bookings.seatmap.test.js](server/tests/bookings.seatmap.test.js)).
+
+The work was done test-first: the history shows `test:` commits with failing tests followed by the `feat:` or `fix:` commits that make them pass (`git log --oneline`).
 
 ## Deployment
 
-In production one Node service serves both the API and the web app.
+In production one Node service serves both the API and the web app. From the project folder:
 
 ```bash
 npm run build     # installs both parts and builds the web app
@@ -117,48 +321,6 @@ Set these variables on the host:
 | `JWT_SECRET` | A long random string |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first admin account |
 | `SEED_DEMO` | `true` to add sample events (optional) |
-
-## Tests
-
-The database must be running. API tests use a separate `event_booking_test` database, which is created automatically.
-
-```bash
-cd server && npm run test:coverage
-cd client && npm run test:coverage
-```
-
-| Suite | Tests | Line coverage |
-| --- | --- | --- |
-| Backend | 187 passing | 98.99% |
-| Frontend | 48 passing | 88.54% |
-
-Full list and coverage table: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
-
-The work was done test-first: the history shows `test:` commits with failing tests followed by the `feat:` or `fix:` commits that make them pass (`git log --oneline`).
-
-## Concurrency
-
-The problem: two requests read "1 seat left", both decide to sell it, and the seat is sold twice. An early version without protection let all 50 simultaneous requests succeed on an event with only 10 seats. Each seating type now uses the lock that suits it:
-
-| Seating | Strategy | Why |
-| --- | --- | --- |
-| General | **Optimistic**: a version number on the event; the update only applies if the version is unchanged, otherwise retry | One counter, short writes; no request waits holding a lock |
-| Tiered | **Optimistic per tier** | People buying different tiers don't get in each other's way |
-| Seat map | **Pessimistic**: `SELECT ... FOR UPDATE` on the chosen seats | A clash is about specific seats, so the second buyer should wait and then be told the seat is gone |
-
-- Seats are locked in ID order, and tables in a fixed order, to avoid deadlocks.
-- An `Idempotency-Key` header stops a double click or network retry from booking twice.
-- Cancelling is guarded too, so two quick clicks can't return the same seats twice.
-
-### The 60-second payment hold
-
-A database lock lasts milliseconds; it would be wrong to keep a transaction open while someone types card details. So **Confirm booking** saves a `PENDING` booking with an expiry time, which takes the places. Others see them as held. Paying turns it into `CONFIRMED` and issues ticket IDs; cancelling or running out of time gives the places back.
-
-Payment is **simulated**: no money moves and no card data is collected.
-
-To see it: log in as two users in two browsers, open the same seat-map event, and confirm a seat in one.
-
-![A seat held by another user shown in amber](docs/screenshots/seat-held.png)
 
 ## API
 

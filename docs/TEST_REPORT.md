@@ -1,10 +1,10 @@
 # Test report
 
-Generated on 2026-12-13 from the code at commit `bdb0058`. Backend tests run against a real MySQL database.
+Generated on 2026-12-13 from the code at commit `89514df`. Backend tests run against a real MySQL database.
 
 | Suite | Files | Tests | Passed | Failed |
 | --- | --- | --- | --- | --- |
-| Backend | 21 | 187 | 187 | 0 |
+| Backend | 22 | 192 | 192 | 0 |
 | Frontend | 10 | 48 | 48 | 0 |
 
 To run again: `npm run test:coverage` in `server/` and in `client/`.
@@ -17,9 +17,9 @@ To run again: `npm run test:coverage` in `server/` and in `client/`.
 -------------------------|---------|----------|---------|---------|-------------------
 File                     | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------------|---------|----------|---------|---------|-------------------
-All files                |   98.23 |    92.96 |    99.4 |   98.99 |                   
- src                     |   97.77 |     87.5 |     100 |     100 |                   
-  app.js                 |   97.36 |    83.33 |     100 |     100 | 26                
+All files                |   98.25 |    93.12 |    99.4 |      99 |                   
+ src                     |   98.07 |    92.85 |     100 |     100 |                   
+  app.js                 |   97.77 |    91.66 |     100 |     100 | 29                
   db.js                  |     100 |      100 |     100 |     100 |                   
   listen.js              |     100 |      100 |     100 |     100 |                   
  src/auth                |   98.57 |    94.44 |     100 |   98.43 |                   
@@ -182,6 +182,14 @@ All files                |   98.23 |    92.96 |    99.4 |   98.99 |
 - ✅ booking a tier › lists the tier in my bookings
 - ✅ booking a tier › treats the same key with another tier as a different request
 - ✅ booking a tier › never oversells a tier, and other tiers are unaffected
+
+#### tests/client.serving.test.js (5)
+
+- ✅ serving the built web app › serves its files
+- ✅ serving the built web app › serves the page at /, so reloading works
+- ✅ serving the built web app › serves the page at /bookings, so reloading works
+- ✅ serving the built web app › serves the page at /login, so reloading works
+- ✅ serving the built web app › does not answer unknown API addresses with the page
 
 #### tests/events.addSeats.test.js (9)
 
