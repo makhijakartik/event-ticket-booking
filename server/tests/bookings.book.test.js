@@ -32,6 +32,7 @@ describe('POST /api/events/:id/book', () => {
       totalPrice: 999,
       status: 'confirmed',
       bookedAt: NOW.toISOString(),
+      ticketIds: [expect.any(String), expect.any(String)],
     });
     expect(await seatsNow()).toBe(8);
   });
