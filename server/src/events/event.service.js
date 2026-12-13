@@ -97,6 +97,36 @@ function createEventService({ db, now }) {
       return events.map(toPublicEvent);
     },
 
+    /** Events that have started, latest first, with how many seats were sold. */
+    async history() {
+      const events = await db.event.findMany({
+        where: { startsAt: { lte: now() } },
+        orderBy: { startsAt: 'desc' },
+      });
+      // One grouped query, not one per event. Cancelled bookings are not sales.
+      const sales = await db.booking.groupBy({
+        by: ['eventId'],
+        where: { status: 'CONFIRMED', eventId: { in: events.map((event) => event.id) } },
+        _sum: { tickets: true },
+      });
+      const sold = new Map(sales.map((row) => [row.eventId, row._sum.tickets]));
+
+      return events.map(({ id, code, name, venue, category, startsAt, pricePaise, seatsAvailable }) => {
+        const seatsSold = sold.get(id) ?? 0;
+        return {
+          id,
+          code,
+          name,
+          venue,
+          category,
+          startsAt,
+          price: toRupees(pricePaise),
+          seatsSold,
+          totalSeats: seatsSold + seatsAvailable,
+        };
+      });
+    },
+
     /** Every seat of a seat map event, grouped by section. */
     async seatLayout(id) {
       const event = await db.event.findUnique({

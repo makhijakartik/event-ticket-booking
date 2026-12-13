@@ -20,6 +20,10 @@ function createEventRouter({
     res.json({ events: await eventService.search() });
   });
 
+  router.get('/history', requireAdmin, async (req, res) => {
+    res.json({ events: await eventService.history() });
+  });
+
   router.get('/search', async (req, res) => {
     res.json({ events: await eventService.search(validate(searchSchema, req.query)) });
   });

@@ -19,6 +19,11 @@ export default function Layout() {
           <NavLink to="/" end className={linkClass}>
             Events
           </NavLink>
+          {isAdmin && (
+            <NavLink to="/history" className={linkClass}>
+              History
+            </NavLink>
+          )}
           {!isAdmin && (
             <NavLink to="/bookings" className={linkClass}>
               My Bookings
