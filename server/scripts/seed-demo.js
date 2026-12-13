@@ -1,5 +1,6 @@
 require('dotenv').config();
 const { db } = require('../src/db');
+const { seatRows } = require('../src/events/seats');
 
 /** [code, name, venue, category, days from today, price in rupees, seats] */
 const EVENTS = [
@@ -15,6 +16,48 @@ const inDays = (days) => {
   date.setHours(19, 0, 0, 0);
   return date;
 };
+
+/** One event of each of the other seating types. */
+const SEATED = [
+  {
+    code: 'IPL-10', name: 'League Derby', venue: 'Wankhede Stadium', category: 'sports', days: 18,
+    seatingType: 'TIERED',
+    tiers: [
+      { name: 'Pavilion', price: 3000, seats: 50 },
+      { name: 'North Stand', price: 1200, seats: 200 },
+    ],
+  },
+  {
+    code: 'DRAMA-5', name: 'An Evening of Plays', venue: 'Royal Theatre', category: 'theatre', days: 15,
+    seatingType: 'SEATMAP',
+    tiers: [
+      { name: 'Premium', price: 900, rows: 2, seatsPerRow: 10 },
+      { name: 'Standard', price: 450, rows: 4, seatsPerRow: 12 },
+    ],
+  },
+];
+
+async function addSeated({ code, days, seatingType, tiers, ...details }) {
+  const records = tiers.map(({ name, price, rows, seatsPerRow, seats }) => ({
+    name,
+    pricePaise: price * 100,
+    seatsAvailable: seats ?? rows * seatsPerRow,
+    ...(rows && { seats: { createMany: { data: seatRows(1, rows, seatsPerRow) } } }),
+  }));
+  await db.event.upsert({
+    where: { code },
+    update: {},
+    create: {
+      ...details,
+      code,
+      seatingType,
+      startsAt: inDays(days),
+      pricePaise: Math.min(...records.map((tier) => tier.pricePaise)),
+      seatsAvailable: records.reduce((total, tier) => total + tier.seatsAvailable, 0),
+      tiers: { create: records },
+    },
+  });
+}
 
 /** Adds sample events; existing ones are left as they are. */
 async function main() {
@@ -33,7 +76,8 @@ async function main() {
       },
     });
   }
-  console.log(`${EVENTS.length} sample events ready`);
+  for (const event of SEATED) await addSeated(event);
+  console.log(`${EVENTS.length + SEATED.length} sample events ready`);
 }
 
 main().finally(() => db.$disconnect());
