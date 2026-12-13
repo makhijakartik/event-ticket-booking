@@ -21,7 +21,7 @@ export default function SeatGrid({ tier, selected, onToggle }) {
                     ? 'cursor-not-allowed bg-amber-300 text-amber-900'
                     : 'cursor-not-allowed bg-slate-300 text-slate-500'
                   : chosen
-                    ? 'cursor-pointer bg-rose-600 text-white'
+                    ? 'cursor-pointer bg-fuchsia-600 text-white'
                     : 'cursor-pointer border border-emerald-500 text-emerald-700 hover:bg-emerald-50';
                 return (
                   <button

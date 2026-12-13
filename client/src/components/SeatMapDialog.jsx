@@ -117,7 +117,7 @@ export default function SeatMapDialog({ event, onClose, onBooked }) {
           <SeatGrid key={tier.id} tier={tier} selected={selected} onToggle={toggle} />
         ))}
         <p className="text-xs text-slate-500">
-          Green is free, red is your choice, amber is being paid for, grey is booked. Up to {MAX_SEATS}{' '}
+          Green is free, pink is your choice, amber is being paid for, grey is booked. Up to {MAX_SEATS}{' '}
           seats; Confirm holds them for 60 seconds while you pay.
         </p>
         <BookingFooter

@@ -74,7 +74,7 @@ export default function Checkout({ hold, event, onPaid, onClose, onRetry }) {
           </p>
           <div className="h-2 overflow-hidden rounded-full bg-slate-200">
             <div
-              className={`h-full transition-all duration-1000 ease-linear ${left <= 10 ? 'bg-red-500' : 'bg-rose-500'}`}
+              className={`h-full transition-all duration-1000 ease-linear ${left <= 10 ? 'bg-red-500' : 'bg-fuchsia-500'}`}
               style={{ width: `${(left / hold.secondsLeft) * 100}%` }}
             />
           </div>
@@ -92,7 +92,7 @@ export default function Checkout({ hold, event, onPaid, onClose, onRetry }) {
       )}
       {stage === 'processing' && (
         <div className="grid place-items-center gap-4 py-10">
-          <div className="h-14 w-14 animate-spin rounded-full border-4 border-slate-200 border-t-rose-600" />
+          <div className="h-14 w-14 animate-spin rounded-full border-4 border-slate-200 border-t-fuchsia-600" />
           <p className="font-semibold">Processing payment…</p>
         </div>
       )}
