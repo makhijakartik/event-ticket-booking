@@ -27,7 +27,7 @@ async function openBooking(bookings, event = rock) {
     'GET /api/events': { body: { events: [event] } },
     'GET /api/events/1/seats': { body: { tiers: [] } },
     'GET /api/bookings/me': { body: { bookings } },
-    'POST /api/events/1/book': { status: 201, body: { booking: { id: 9 } } },
+    'POST /api/events/1/hold': { status: 201, body: { hold: { id: 9, totalPrice: 500, secondsLeft: 60 } } },
   });
   renderApp('/', user);
   await userEvent.click(await screen.findByRole('button', { name: /^(Book|Choose seats)$/ }));

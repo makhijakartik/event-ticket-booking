@@ -40,7 +40,7 @@ const openCard = async (button) => {
   await userEvent.click(within(card).getByRole('button', { name: button }));
   return within(screen.getByRole('dialog'));
 };
-const booked = { status: 201, body: { booking: { id: 1 } } };
+const booked = { status: 201, body: { hold: { id: 1, totalPrice: 1, secondsLeft: 60 } } };
 
 describe('tiered events', () => {
   it('shows the starting price', async () => {
@@ -51,7 +51,7 @@ describe('tiered events', () => {
   });
 
   it('books the chosen tier at its price', async () => {
-    const calls = fakeApi({ ...list(tiered), 'POST /api/events/1/book': booked });
+    const calls = fakeApi({ ...list(tiered), 'POST /api/events/1/hold': booked });
     renderApp('/', user);
 
     const dialog = await openCard('Book');
@@ -69,7 +69,7 @@ describe('seat map events', () => {
   const routes = { ...list(seatmap), 'GET /api/events/1/seats': { body: layout } };
 
   it('lets the user pick free seats and totals them', async () => {
-    const calls = fakeApi({ ...routes, 'POST /api/events/1/book': booked });
+    const calls = fakeApi({ ...routes, 'POST /api/events/1/hold': booked });
     renderApp('/', user);
 
     const dialog = await openCard('Choose seats');
@@ -85,7 +85,7 @@ describe('seat map events', () => {
   it('reloads the map and clears the choice when a seat was just taken', async () => {
     const calls = fakeApi({
       ...routes,
-      'POST /api/events/1/book': { status: 409, body: { error: 'Already booked: VIP A1' } },
+      'POST /api/events/1/hold': { status: 409, body: { error: 'Already booked: VIP A1' } },
     });
     renderApp('/', user);
 

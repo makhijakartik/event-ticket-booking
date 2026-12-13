@@ -69,7 +69,8 @@ describe('events page', () => {
   it('books the chosen number of tickets and shows the total first', async () => {
     const calls = fakeApi({
       ...list(event()),
-      'POST /api/events/1/book': { status: 201, body: { booking: { id: 9 } } },
+      'POST /api/events/1/hold': { status: 201, body: { hold: { id: 9, totalPrice: 1500, secondsLeft: 60 } } },
+      'POST /api/bookings/9/pay': { body: { booking: { id: 9, ticketIds: [] } } },
     });
     renderApp('/', user);
 
@@ -80,6 +81,8 @@ describe('events page', () => {
     expect(dialog).toHaveTextContent('₹1,500');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm booking' }));
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Pay ₹1,500' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Booked 3 tickets for Rock Night');
     const sent = calls.find((c) => c.method === 'POST');
     expect(sent.body).toEqual({ tickets: 3 });
@@ -90,7 +93,7 @@ describe('events page', () => {
   it('keeps the box open with the reason when booking fails', async () => {
     fakeApi({
       ...list(event()),
-      'POST /api/events/1/book': { status: 409, body: { error: 'Only 1 seat left' } },
+      'POST /api/events/1/hold': { status: 409, body: { error: 'Only 1 seat left' } },
     });
     renderApp('/', user);
 
