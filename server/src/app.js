@@ -2,6 +2,9 @@ const express = require('express');
 const { db: defaultDb } = require('./db');
 const { createAuthService } = require('./auth/auth.service');
 const { createAuthRouter } = require('./auth/auth.routes');
+const { createAuthMiddleware } = require('./auth/auth.middleware');
+const { createEventService } = require('./events/event.service');
+const { createEventRouter } = require('./events/event.routes');
 const { errorHandler } = require('./shared/errorHandler');
 
 /**
@@ -23,6 +26,10 @@ function createApp({ db = defaultDb, jwtSecret = process.env.JWT_SECRET } = {}) 
 
   const authService = createAuthService({ db, jwtSecret });
   app.use('/api/auth', createAuthRouter({ authService }));
+
+  const guards = createAuthMiddleware({ jwtSecret });
+  const eventService = createEventService({ db });
+  app.use('/api/events', createEventRouter({ eventService, ...guards }));
 
   app.use(errorHandler);
   return app;

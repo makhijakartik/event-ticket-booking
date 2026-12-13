@@ -1,0 +1,49 @@
+const { AppError } = require('../shared/errors');
+const { toPublicEvent, toEventData } = require('./event.mapper');
+
+/** Turns database constraint errors into messages the client can act on. */
+function toAppError(error) {
+  if (error.code === 'P2002') return new AppError(409, 'An event with this code already exists');
+  if (error.code === 'P2003') {
+    return new AppError(409, 'This event has bookings and cannot be deleted');
+  }
+  if (error.code === 'P2025') return new AppError(404, 'Event not found');
+  return error;
+}
+
+/**
+ * Event management rules.
+ *
+ * @param {{ db: import('@prisma/client').PrismaClient }} dependencies
+ */
+function createEventService({ db }) {
+  return {
+    async create(input) {
+      try {
+        return toPublicEvent(await db.event.create({ data: toEventData(input) }));
+      } catch (error) {
+        throw toAppError(error);
+      }
+    },
+
+    async update(id, input) {
+      try {
+        // Bumping the version makes any booking in progress re-read the new price and date.
+        const data = { ...toEventData(input), version: { increment: 1 } };
+        return toPublicEvent(await db.event.update({ where: { id }, data }));
+      } catch (error) {
+        throw toAppError(error);
+      }
+    },
+
+    async remove(id) {
+      try {
+        await db.event.delete({ where: { id } });
+      } catch (error) {
+        throw toAppError(error);
+      }
+    },
+  };
+}
+
+module.exports = { createEventService };
