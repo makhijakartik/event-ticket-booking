@@ -14,6 +14,7 @@ const past = {
   price: 500,
   seatsSold: 40,
   totalSeats: 100,
+  revenue: 20000,
 };
 const history = (...events) => ({ 'GET /api/events/history': { body: { events } } });
 
@@ -26,6 +27,7 @@ describe('event history', () => {
 
     const row = (await screen.findByText('Old Show')).closest('tr');
     expect(row).toHaveTextContent('40 of 100');
+    expect(row).toHaveTextContent('₹20,000');
   });
 
   it('opens the tickets of a past event', async () => {

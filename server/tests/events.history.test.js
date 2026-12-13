@@ -56,3 +56,25 @@ describe('GET /api/events/history', () => {
     expect((await request(app).get('/api/events/history')).status).toBe(401);
   });
 });
+
+describe('revenue in the history', () => {
+  const sale = (eventId, totalPaise, status = 'CONFIRMED') =>
+    db.booking.create({
+      data: { userId: user.user.id, eventId, tickets: 1, totalPaise, status },
+    });
+
+  it('adds up what confirmed bookings paid, not the current price', async () => {
+    const event = await createEvent({ startsAt: new Date('2029-03-01'), pricePaise: 99900 });
+    await sale(event.id, 50000);
+    await sale(event.id, 49950);
+    await sale(event.id, 70000, 'CANCELLED');
+
+    expect((await history()).body.events[0].revenue).toBe(999.5);
+  });
+
+  it('is zero for an event nobody booked', async () => {
+    await createEvent({ startsAt: new Date('2029-03-01') });
+
+    expect((await history()).body.events[0].revenue).toBe(0);
+  });
+});
