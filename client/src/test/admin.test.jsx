@@ -117,3 +117,15 @@ describe('booking is not offered to admins', () => {
     expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
   });
 });
+
+describe('event date', () => {
+  it('does not offer past dates in the picker', async () => {
+    fakeApi(list);
+    renderApp('/', admin);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add event' }));
+
+    const min = screen.getByLabelText('Date and time').getAttribute('min');
+    expect(Math.abs(new Date(min) - new Date())).toBeLessThan(2 * 60000);
+  });
+});
