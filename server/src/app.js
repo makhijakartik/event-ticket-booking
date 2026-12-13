@@ -8,10 +8,12 @@ const { errorHandler } = require('./shared/errorHandler');
  * Builds the Express application without starting a server,
  * so tests can call it directly.
  *
- * @param {{ db?: import('@prisma/client').PrismaClient }} [dependencies]
+ * @param {{ db?: import('@prisma/client').PrismaClient, jwtSecret?: string }} [dependencies]
  * @returns {import('express').Express}
  */
-function createApp({ db = defaultDb } = {}) {
+function createApp({ db = defaultDb, jwtSecret = process.env.JWT_SECRET } = {}) {
+  if (!jwtSecret) throw new Error('JWT_SECRET is not set');
+
   const app = express();
   app.use(express.json());
 
@@ -19,7 +21,7 @@ function createApp({ db = defaultDb } = {}) {
     res.json({ status: 'ok' });
   });
 
-  const authService = createAuthService({ db });
+  const authService = createAuthService({ db, jwtSecret });
   app.use('/api/auth', createAuthRouter({ authService }));
 
   app.use(errorHandler);
