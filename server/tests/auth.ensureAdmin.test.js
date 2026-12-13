@@ -1,6 +1,7 @@
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { db } = require('../src/db');
+const { resetDb } = require('./helpers/fixtures');
 const { ensureAdmin } = require('../src/auth/ensureAdmin');
 
 const app = createApp();
@@ -8,7 +9,7 @@ const admin = { name: 'Admin', email: 'admin@example.com', password: 'admin-pass
 const login = () =>
   request(app).post('/api/auth/login').send({ email: admin.email, password: admin.password });
 
-beforeEach(() => db.user.deleteMany());
+beforeEach(resetDb);
 afterAll(() => db.$disconnect());
 
 describe('ensureAdmin', () => {

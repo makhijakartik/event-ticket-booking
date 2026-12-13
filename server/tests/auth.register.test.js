@@ -1,12 +1,13 @@
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { db } = require('../src/db');
+const { resetDb } = require('./helpers/fixtures');
 
 const app = createApp();
 const validUser = { name: 'Asha', email: 'asha@example.com', password: 'secret-pass-1' };
 const register = (body) => request(app).post('/api/auth/register').send(body);
 
-beforeEach(() => db.user.deleteMany());
+beforeEach(resetDb);
 afterAll(() => db.$disconnect());
 
 describe('POST /api/auth/register', () => {

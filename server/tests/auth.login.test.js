@@ -2,13 +2,14 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const { createApp } = require('../src/app');
 const { db } = require('../src/db');
+const { resetDb } = require('./helpers/fixtures');
 
 const app = createApp();
 const account = { name: 'Asha', email: 'asha@example.com', password: 'secret-pass-1' };
 const login = (body) => request(app).post('/api/auth/login').send(body);
 
 beforeEach(async () => {
-  await db.user.deleteMany();
+  await resetDb();
   await request(app).post('/api/auth/register').send(account);
 });
 afterAll(() => db.$disconnect());

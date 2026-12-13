@@ -19,4 +19,43 @@ model User {
   passwordHash String
   role         Role     @default(USER)
   createdAt    DateTime @default(now())
+  bookings     Booking[]
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model Event {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique
+  name           String
+  venue          String
+  category       String
+  startsAt       DateTime
+  // Money is stored as whole paise to avoid rounding errors.
+  pricePaise     Int
+  seatsAvailable Int
+  // Bumped on every change; used for optimistic locking.
+  version        Int       @default(0)
+  createdAt      DateTime  @default(now())
+  bookings       Booking[]
+
+  @@index([startsAt])
+}
+
+model Booking {
+  id             Int           @id @default(autoincrement())
+  userId         Int
+  eventId        Int
+  tickets        Int
+  totalPaise     BigInt
+  status         BookingStatus @default(CONFIRMED)
+  bookedAt       DateTime      @default(now())
+  idempotencyKey String?
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, idempotencyKey])
 }
