@@ -24,7 +24,15 @@ function createAuthMiddleware({ jwtSecret }) {
     next();
   }
 
-  return { authenticate, requireAdmin };
+  /** Booking is for customers only. Must run after authenticate. */
+  function forbidAdmin(req, res, next) {
+    if (req.user.role === 'ADMIN') {
+      throw new AppError(403, 'Admins manage events and cannot book tickets');
+    }
+    next();
+  }
+
+  return { authenticate, requireAdmin, forbidAdmin };
 }
 
 module.exports = { createAuthMiddleware };

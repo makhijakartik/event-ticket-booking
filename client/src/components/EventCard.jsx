@@ -9,7 +9,10 @@ const STRIPES = {
 };
 const FEW_SEATS = 10;
 
-/** One event. "children" holds extra actions, such as the admin buttons. */
+/**
+ * One event. Without "onBook" there is no booking button (admins).
+ * "children" holds extra actions, such as the admin buttons.
+ */
 export default function EventCard({ event, onBook, children }) {
   const started = new Date(event.startsAt) <= new Date();
   const soldOut = event.seatsAvailable === 0;
@@ -36,9 +39,11 @@ export default function EventCard({ event, onBook, children }) {
             {soldOut ? 'No seats left' : `${few ? 'Only ' : ''}${plural(event.seatsAvailable, 'seat')} left`}
           </p>
         </div>
-        <button className="btn-primary w-full" disabled={soldOut || started} onClick={() => onBook(event)}>
-          {started ? 'Started' : soldOut ? 'Sold out' : event.seatingType === 'seatmap' ? 'Choose seats' : 'Book'}
-        </button>
+        {onBook && (
+          <button className="btn-primary w-full" disabled={soldOut || started} onClick={() => onBook(event)}>
+            {started ? 'Started' : soldOut ? 'Sold out' : event.seatingType === 'seatmap' ? 'Choose seats' : 'Book'}
+          </button>
+        )}
         {children}
       </div>
     </article>

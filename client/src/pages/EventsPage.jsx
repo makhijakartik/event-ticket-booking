@@ -65,7 +65,7 @@ export default function EventsPage() {
       {events?.length === 0 && !error && <p className="text-slate-500">No events found.</p>}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {events?.map((event) => (
-          <EventCard key={event.id} event={event} onBook={() => open('book', event)}>
+          <EventCard key={event.id} event={event} onBook={isAdmin ? undefined : () => open('book', event)}>
             {isAdmin && (
               <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
                 <button className="btn-secondary px-2" onClick={() => open('form', event)}>
