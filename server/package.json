@@ -11,7 +11,9 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
     "seed:admin": "node scripts/seed-admin.js",
-    "seed:demo": "node scripts/seed-demo.js"
+    "seed:demo": "node scripts/seed-demo.js",
+    "start:prod": "prisma migrate deploy && node scripts/seed-admin.js && node scripts/seed-demo.js --if-enabled && node src/server.js",
+    "generate": "prisma generate"
   },
   "keywords": [],
   "author": "",

@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const { db: defaultDb } = require('./db');
 const { createAuthService } = require('./auth/auth.service');
@@ -15,13 +16,15 @@ const { parseId } = require('./shared/parseId');
  * Builds the Express application without starting a server,
  * so tests can call it directly.
  *
- * @param {{ db?: import('@prisma/client').PrismaClient, jwtSecret?: string, now?: () => Date }} [dependencies]
+ * @param {{ db?: import('@prisma/client').PrismaClient, jwtSecret?: string, now?: () => Date, clientDir?: string }} [dependencies]
+ *   "clientDir" is the built web app; when given, it is served from the same address.
  * @returns {import('express').Express}
  */
 function createApp({
   db = defaultDb,
   jwtSecret = process.env.JWT_SECRET,
   now = () => new Date(),
+  clientDir,
 } = {}) {
   if (!jwtSecret) throw new Error('JWT_SECRET is not set');
 
@@ -57,6 +60,15 @@ function createApp({
   });
   app.use('/api/events', createEventRouter({ eventService, bookingService, holdService, ...guards }));
   app.use('/api/bookings', createBookingRouter({ bookingService, holdService, ...guards }));
+
+  if (clientDir) {
+    app.use(express.static(clientDir));
+    // Any other page address belongs to the web app's own router.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(path.resolve(clientDir, 'index.html'));
+    });
+  }
 
   app.use(errorHandler);
   return app;

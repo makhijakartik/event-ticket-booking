@@ -1,0 +1,11 @@
+{
+  "name": "event-ticket-booking",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm --prefix server ci --include=dev && npm --prefix server run generate && npm --prefix client ci --include=dev && npm --prefix client run build",
+    "start": "npm --prefix server run start:prod"
+  }
+}

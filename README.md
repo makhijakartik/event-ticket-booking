@@ -9,6 +9,7 @@ A full-stack ticket booking app built as a TDD kata. Admins publish events; user
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Setup](#setup)
+- [Deployment](#deployment)
 - [Tests](#tests)
 - [Concurrency](#concurrency)
 - [API](#api)
@@ -96,6 +97,24 @@ npm run dev                          # http://localhost:5173
 ```
 
 Open http://localhost:5173. Register to get a normal user, or log in with the admin email and password from `server/.env`. Registration can never create an admin.
+
+## Deployment
+
+In production one Node service serves both the API and the web app.
+
+```bash
+npm run build     # installs both parts and builds the web app
+npm start         # applies migrations, creates the admin, starts the server
+```
+
+Set these variables on the host:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | MySQL connection string |
+| `JWT_SECRET` | A long random string |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first admin account |
+| `SEED_DEMO` | `true` to add sample events (optional) |
 
 ## Tests
 

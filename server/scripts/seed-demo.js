@@ -80,4 +80,7 @@ async function main() {
   console.log(`${EVENTS.length + SEATED.length} sample events ready`);
 }
 
-main().finally(() => db.$disconnect());
+// Hosted installs run this on every start, but only seed when asked to.
+const skip = process.argv.includes('--if-enabled') && process.env.SEED_DEMO !== 'true';
+
+(skip ? Promise.resolve() : main()).finally(() => db.$disconnect());
