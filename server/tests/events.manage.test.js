@@ -44,6 +44,7 @@ describe('POST /api/events', () => {
       startsAt: '2030-06-01T12:30:00.000Z',
       price: 499.5,
       seatsAvailable: 100,
+      seatingType: 'general',
     });
   });
 
