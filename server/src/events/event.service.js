@@ -1,5 +1,9 @@
 const { AppError } = require('../shared/errors');
-const { toPublicEvent, toEventData, toPaise } = require('./event.mapper');
+const { TRANSACTION_OPTIONS } = require('../shared/transaction');
+const { toPublicEvent, toPaise, toRupees } = require('./event.mapper');
+const { seatLabel, seatRows, MAX_ROWS } = require('./seats');
+
+const WITH_TIERS = { tiers: { orderBy: { id: 'asc' } } };
 
 /** Turns database constraint errors into messages the client can act on. */
 function toAppError(error) {
@@ -9,6 +13,56 @@ function toAppError(error) {
   }
   if (error.code === 'P2025') return new AppError(404, 'Event not found');
   return error;
+}
+
+/** The database fields for a new event, including its tiers and seats. */
+function toNewEvent({ seatingType, price, seatsAvailable, tiers, ...details }) {
+  if (seatingType === 'general') {
+    return { ...details, pricePaise: toPaise(price), seatsAvailable };
+  }
+  const records = tiers.map((tier) => {
+    const seats = seatingType === 'seatmap' ? tier.rows * tier.seatsPerRow : tier.seats;
+    return {
+      name: tier.name,
+      pricePaise: toPaise(tier.price),
+      seatsAvailable: seats,
+      ...(seatingType === 'seatmap' && {
+        seats: { createMany: { data: seatRows(1, tier.rows, tier.seatsPerRow) } },
+      }),
+    };
+  });
+  return {
+    ...details,
+    seatingType: seatingType.toUpperCase(),
+    pricePaise: Math.min(...records.map((tier) => tier.pricePaise)),
+    seatsAvailable: records.reduce((total, tier) => total + tier.seatsAvailable, 0),
+    tiers: { create: records },
+  };
+}
+
+async function findEvent(client, id) {
+  const event = await client.event.findUnique({ where: { id }, include: WITH_TIERS });
+  if (!event) throw new AppError(404, 'Event not found');
+  return event;
+}
+
+function findTier(event, tierId) {
+  const tier = event.tiers.find((candidate) => candidate.id === tierId);
+  if (!tier) throw new AppError(400, 'Choose a tier of this event');
+  return tier;
+}
+
+/** Adds rows to one seat map section and returns how many seats that made. */
+async function addRows(tx, tierId, rows) {
+  // Lock the section so two admins cannot create the same row.
+  await tx.$queryRaw`SELECT id FROM Tier WHERE id = ${tierId} FOR UPDATE`;
+  const { _max } = await tx.seat.aggregate({ where: { tierId }, _max: { row: true, number: true } });
+  if (_max.row + rows > MAX_ROWS) {
+    throw new AppError(400, `A section can have at most ${MAX_ROWS} rows`);
+  }
+  const data = seatRows(_max.row + 1, rows, _max.number).map((seat) => ({ ...seat, tierId }));
+  await tx.seat.createMany({ data });
+  return data.length;
 }
 
 /**
@@ -32,37 +86,115 @@ function createEventService({ db, now }) {
             lte: maxPrice === undefined ? undefined : toPaise(maxPrice),
           },
         },
+        include: WITH_TIERS,
         orderBy: { startsAt: 'asc' },
       });
       return events.map(toPublicEvent);
     },
 
+    /** Every seat of a seat map event, grouped by section. */
+    async seatLayout(id) {
+      const event = await db.event.findUnique({
+        where: { id },
+        include: {
+          tiers: {
+            orderBy: { id: 'asc' },
+            include: { seats: { orderBy: [{ row: 'asc' }, { number: 'asc' }] } },
+          },
+        },
+      });
+      if (!event) throw new AppError(404, 'Event not found');
+      if (event.seatingType !== 'SEATMAP') throw new AppError(400, 'This event has no seat map');
+
+      return event.tiers.map(({ id: tierId, name, pricePaise, seats }) => ({
+        id: tierId,
+        name,
+        price: toRupees(pricePaise),
+        seats: seats.map((seat) => ({
+          id: seat.id,
+          row: seat.row,
+          number: seat.number,
+          label: seatLabel(seat),
+          available: seat.bookingId === null,
+        })),
+      }));
+    },
+
     async create(input) {
       try {
-        return toPublicEvent(await db.event.create({ data: toEventData(input) }));
+        const data = toNewEvent(input);
+        return toPublicEvent(await db.event.create({ data, include: WITH_TIERS }));
       } catch (error) {
         throw toAppError(error);
       }
     },
 
-    async update(id, input) {
+    async update(id, { price, tiers, ...details }) {
       try {
-        // Bumping the version makes any booking in progress re-read the new price and date.
-        const data = { ...toEventData(input), version: { increment: 1 } };
-        return toPublicEvent(await db.event.update({ where: { id }, data }));
+        return await db.$transaction(async (tx) => {
+          const event = await findEvent(tx, id);
+          const general = event.seatingType === 'GENERAL';
+          if (general && tiers) throw new AppError(400, 'This event has no tiers');
+          if (!general && price !== undefined) {
+            throw new AppError(400, 'Set the price on each tier of this event');
+          }
+
+          const prices = new Map(event.tiers.map((tier) => [tier.id, tier.pricePaise]));
+          for (const change of tiers ?? []) {
+            findTier(event, change.id);
+            prices.set(change.id, toPaise(change.price));
+          }
+          // Bumping versions makes bookings in progress re-read the new price and date.
+          for (const [tierId, pricePaise] of prices) {
+            await tx.tier.update({
+              where: { id: tierId },
+              data: { pricePaise, version: { increment: 1 } },
+            });
+          }
+          const updated = await tx.event.update({
+            where: { id },
+            data: {
+              ...details,
+              pricePaise: general
+                ? price === undefined ? undefined : toPaise(price)
+                : Math.min(...prices.values()),
+              version: { increment: 1 },
+            },
+            include: WITH_TIERS,
+          });
+          return toPublicEvent(updated);
+        }, TRANSACTION_OPTIONS);
       } catch (error) {
         throw toAppError(error);
       }
     },
 
-    async addSeats(id, seats) {
-      try {
+    async addSeats(id, { seats, rows, tierId }) {
+      return db.$transaction(async (tx) => {
+        const event = await findEvent(tx, id);
+        const seatmap = event.seatingType === 'SEATMAP';
+        const amount = seatmap ? rows : seats;
+        if (amount === undefined) {
+          throw new AppError(400, `Say how many ${seatmap ? 'rows' : 'seats'} to add`);
+        }
+
+        let added = amount;
+        if (event.seatingType !== 'GENERAL') {
+          findTier(event, tierId);
+          if (seatmap) added = await addRows(tx, tierId, rows);
+          await tx.tier.update({
+            where: { id: tierId },
+            data: { seatsAvailable: { increment: added }, version: { increment: 1 } },
+          });
+        }
         // The database does the addition, so simultaneous changes are never lost.
-        const data = { seatsAvailable: { increment: seats }, version: { increment: 1 } };
-        return toPublicEvent(await db.event.update({ where: { id }, data }));
-      } catch (error) {
-        throw toAppError(error);
-      }
+        const updated = await tx.event.update({
+          where: { id },
+          data: { seatsAvailable: { increment: added }, version: { increment: 1 } },
+          include: WITH_TIERS,
+        });
+        return toPublicEvent(updated);
+      }, TRANSACTION_OPTIONS);
     },
 
     async remove(id) {

@@ -2,9 +2,7 @@ const { AppError } = require('../shared/errors');
 const { assertBookable, assertCancellable } = require('./booking.rules');
 const { toPublicBooking } = require('./booking.mapper');
 const { retryOnConflict, VersionConflict } = require('../shared/optimistic');
-
-// Allows requests to queue for a database connection during a rush.
-const TRANSACTION_OPTIONS = { maxWait: 10000, timeout: 10000 };
+const { TRANSACTION_OPTIONS } = require('../shared/transaction');
 
 /**
  * Booking rules.

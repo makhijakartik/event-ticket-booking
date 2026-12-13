@@ -18,6 +18,10 @@ function createEventRouter({ eventService, bookingService, authenticate, require
     res.json({ events: await eventService.search(validate(searchSchema, req.query)) });
   });
 
+  router.get('/:id/seats', async (req, res) => {
+    res.json({ tiers: await eventService.seatLayout(parseId(req.params.id, 'Event')) });
+  });
+
   router.post('/', requireAdmin, async (req, res) => {
     const event = await eventService.create(validate(createEventSchema, req.body));
     res.status(201).json({ event });
@@ -25,8 +29,7 @@ function createEventRouter({ eventService, bookingService, authenticate, require
 
   router.post('/:id/add-seats', requireAdmin, async (req, res) => {
     const id = parseId(req.params.id, 'Event');
-    const { seats } = validate(addSeatsSchema, req.body);
-    res.json({ event: await eventService.addSeats(id, seats) });
+    res.json({ event: await eventService.addSeats(id, validate(addSeatsSchema, req.body)) });
   });
 
   router.post('/:id/book', async (req, res) => {

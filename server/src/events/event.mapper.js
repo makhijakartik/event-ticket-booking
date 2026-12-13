@@ -1,19 +1,29 @@
-/** Converts between the database form of an event and the API form. */
-const toPublicEvent = ({ id, code, name, venue, category, startsAt, pricePaise, seatsAvailable }) => ({
+const toRupees = (paise) => paise / 100;
+const toPaise = (rupees) => Math.round(rupees * 100);
+
+const toPublicTier = ({ id, name, pricePaise, seatsAvailable }) => ({
   id,
-  code,
   name,
-  venue,
-  category,
-  startsAt,
-  price: pricePaise / 100,
+  price: toRupees(pricePaise),
   seatsAvailable,
 });
 
-const toPaise = (rupees) => Math.round(rupees * 100);
+/** Converts between the database form of an event and the API form. */
+function toPublicEvent(event) {
+  const { id, code, name, venue, category, startsAt, pricePaise, seatsAvailable } = event;
+  const seatingType = event.seatingType.toLowerCase();
+  return {
+    id,
+    code,
+    name,
+    venue,
+    category,
+    startsAt,
+    price: toRupees(pricePaise),
+    seatsAvailable,
+    seatingType,
+    ...(seatingType !== 'general' && { tiers: event.tiers.map(toPublicTier) }),
+  };
+}
 
-/** Replaces the API's "price" with the stored "pricePaise", if present. */
-const toEventData = ({ price, ...rest }) =>
-  price === undefined ? rest : { ...rest, pricePaise: toPaise(price) };
-
-module.exports = { toPublicEvent, toEventData, toPaise };
+module.exports = { toPublicEvent, toPaise, toRupees };
