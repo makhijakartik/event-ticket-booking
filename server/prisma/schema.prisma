@@ -49,6 +49,8 @@ model Event {
   version        Int         @default(0)
   createdAt      DateTime    @default(now())
   seatingType    SeatingType @default(GENERAL)
+  description    String?     @db.Text
+  image          EventImage?
   // For tiered and seat map events, price is the cheapest tier and seats the total.
   tiers          Tier[]
   bookings       Booking[]
@@ -115,4 +117,13 @@ model Ticket {
   bookingId Int
   seatLabel String?
   booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+/// Kept apart from Event so that listing events never loads picture data.
+model EventImage {
+  eventId   Int      @id
+  mimeType  String
+  data      Bytes    @db.MediumBlob
+  updatedAt DateTime @updatedAt
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }

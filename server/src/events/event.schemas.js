@@ -22,6 +22,7 @@ const price = z
   .multipleOf(0.01, 'Price can have at most two decimals');
 
 const details = {
+  description: z.string().trim().max(2000, 'Description can have at most 2000 characters').optional(),
   // Upper-cased so "rock-01" and "ROCK-01" are the same code.
   code: text('Event code', 30).toUpperCase(),
   name: text('Name'),

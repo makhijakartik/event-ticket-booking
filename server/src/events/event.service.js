@@ -3,7 +3,11 @@ const { TRANSACTION_OPTIONS } = require('../shared/transaction');
 const { toPublicEvent, toPaise, toRupees } = require('./event.mapper');
 const { seatLabel, seatRows, MAX_ROWS } = require('./seats');
 
-const WITH_TIERS = { tiers: { orderBy: { id: 'asc' } } };
+/** What an event is loaded with to be shown. Picture data is not loaded. */
+const WITH_TIERS = {
+  tiers: { orderBy: { id: 'asc' } },
+  image: { select: { updatedAt: true } },
+};
 
 /** An event must be saved with a start time that is still ahead. */
 function assertInFuture(startsAt, now) {
@@ -200,6 +204,8 @@ function createEventService({ db, now }) {
             where: { id },
             data: {
               ...details,
+              // An empty description removes it.
+              description: details.description === '' ? null : details.description,
               pricePaise: general
                 ? price === undefined ? undefined : toPaise(price)
                 : Math.min(...prices.values()),
@@ -240,6 +246,27 @@ function createEventService({ db, now }) {
         });
         return toPublicEvent(updated);
       }, TRANSACTION_OPTIONS);
+    },
+
+    async setImage(id, image) {
+      await findEvent(db, id);
+      await db.eventImage.upsert({
+        where: { eventId: id },
+        update: image,
+        create: { eventId: id, ...image },
+      });
+      return toPublicEvent(await findEvent(db, id));
+    },
+
+    async removeImage(id) {
+      await db.eventImage.deleteMany({ where: { eventId: id } });
+      return toPublicEvent(await findEvent(db, id));
+    },
+
+    async getImage(id) {
+      const image = await db.eventImage.findUnique({ where: { eventId: id } });
+      if (!image) throw new AppError(404, 'This event has no image');
+      return image;
     },
 
     async remove(id) {

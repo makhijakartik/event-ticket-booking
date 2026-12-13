@@ -12,6 +12,7 @@ const toPublicTier = ({ id, name, pricePaise, seatsAvailable }) => ({
 function toPublicEvent(event) {
   const { id, code, name, venue, category, startsAt, pricePaise, seatsAvailable } = event;
   const seatingType = event.seatingType.toLowerCase();
+  const { description, image } = event;
   return {
     id,
     code,
@@ -22,6 +23,9 @@ function toPublicEvent(event) {
     price: toRupees(pricePaise),
     seatsAvailable,
     seatingType,
+    ...(description && { description }),
+    // The number changes with the picture, so browsers fetch a replaced one.
+    ...(image && { imageUrl: `/api/events/${id}/image?v=${image.updatedAt.getTime()}` }),
     ...(seatingType !== 'general' && { tiers: event.tiers.map(toPublicTier) }),
   };
 }

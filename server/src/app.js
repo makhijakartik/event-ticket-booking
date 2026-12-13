@@ -9,6 +9,7 @@ const { createBookingService } = require('./bookings/booking.service');
 const { createBookingRouter } = require('./bookings/booking.routes');
 const { createHoldService } = require('./bookings/hold.service');
 const { errorHandler } = require('./shared/errorHandler');
+const { parseId } = require('./shared/parseId');
 
 /**
  * Builds the Express application without starting a server,
@@ -25,6 +26,8 @@ function createApp({
   if (!jwtSecret) throw new Error('JWT_SECRET is not set');
 
   const app = express();
+  // Photos need a larger limit than other requests.
+  app.put('/api/events/:id/image', express.json({ limit: '2mb' }));
   app.use(express.json());
 
   app.get('/api/health', (req, res) => {
@@ -41,6 +44,16 @@ function createApp({
   app.use(['/api/events', '/api/bookings'], async (req, res, next) => {
     await holdService.releaseExpired();
     next();
+  });
+  // Public, because an <img> tag cannot send a login token. Pictures are not secret.
+  app.get('/api/events/:id/image', async (req, res) => {
+    const image = await eventService.getImage(parseId(req.params.id, 'Event'));
+    res.set({
+      'Content-Type': image.mimeType,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+    res.send(Buffer.from(image.data));
   });
   app.use('/api/events', createEventRouter({ eventService, bookingService, holdService, ...guards }));
   app.use('/api/bookings', createBookingRouter({ bookingService, holdService, ...guards }));

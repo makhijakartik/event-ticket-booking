@@ -3,6 +3,7 @@ const { validate } = require('../shared/validate');
 const { parseId } = require('../shared/parseId');
 const { createEventSchema, updateEventSchema, addSeatsSchema } = require('./event.schemas');
 const { searchSchema } = require('./search.schema');
+const { parseImage } = require('./image');
 const { bookSchema, idempotencyKeySchema } = require('../bookings/booking.schemas');
 
 /** HTTP layer for /api/events. Every route needs a logged-in user. */
@@ -35,6 +36,15 @@ function createEventRouter({
 
   router.get('/:id/tickets', requireAdmin, async (req, res) => {
     res.json({ tickets: await bookingService.listTickets(parseId(req.params.id, 'Event')) });
+  });
+
+  router.put('/:id/image', requireAdmin, async (req, res) => {
+    const id = parseId(req.params.id, 'Event');
+    res.json({ event: await eventService.setImage(id, parseImage(req.body?.image)) });
+  });
+
+  router.delete('/:id/image', requireAdmin, async (req, res) => {
+    res.json({ event: await eventService.removeImage(parseId(req.params.id, 'Event')) });
   });
 
   router.post('/', requireAdmin, async (req, res) => {
