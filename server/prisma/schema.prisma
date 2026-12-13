@@ -13,13 +13,19 @@ enum Role {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
+  id           Int       @id @default(autoincrement())
   name         String
-  email        String   @unique
+  email        String    @unique
   passwordHash String
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now())
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
   bookings     Booking[]
+}
+
+enum SeatingType {
+  GENERAL
+  TIERED
+  SEATMAP
 }
 
 enum BookingStatus {
@@ -28,8 +34,8 @@ enum BookingStatus {
 }
 
 model Event {
-  id             Int       @id @default(autoincrement())
-  code           String    @unique
+  id             Int         @id @default(autoincrement())
+  code           String      @unique
   name           String
   venue          String
   category       String
@@ -38,8 +44,11 @@ model Event {
   pricePaise     Int
   seatsAvailable Int
   // Bumped on every change; used for optimistic locking.
-  version        Int       @default(0)
-  createdAt      DateTime  @default(now())
+  version        Int         @default(0)
+  createdAt      DateTime    @default(now())
+  seatingType    SeatingType @default(GENERAL)
+  // For tiered and seat map events, price is the cheapest tier and seats the total.
+  tiers          Tier[]
   bookings       Booking[]
 
   @@index([startsAt])
@@ -54,8 +63,42 @@ model Booking {
   status         BookingStatus @default(CONFIRMED)
   bookedAt       DateTime      @default(now())
   idempotencyKey String?
+  tierId         Int?
+  tier           Tier?         @relation(fields: [tierId], references: [id], onDelete: Restrict)
+  // What was chosen, used to recognise a repeated request.
+  selection      String        @default("") @db.VarChar(255)
+  // Kept on the booking because cancelling frees the seats.
+  seatLabels     String?       @db.Text
+  seats          Seat[]
   user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
   @@unique([userId, idempotencyKey])
+}
+
+/// A price level of a tiered event, or a section of a seat map.
+model Tier {
+  id             Int       @id @default(autoincrement())
+  eventId        Int
+  name           String
+  pricePaise     Int
+  seatsAvailable Int
+  version        Int       @default(0)
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seats          Seat[]
+  bookings       Booking[]
+
+  @@unique([eventId, name])
+}
+
+model Seat {
+  id        Int      @id @default(autoincrement())
+  tierId    Int
+  row       Int
+  number    Int
+  bookingId Int?
+  tier      Tier     @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@unique([tierId, row, number])
 }
