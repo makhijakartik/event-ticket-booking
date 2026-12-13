@@ -96,3 +96,19 @@ describe('POST /api/events/:id/book', () => {
     expect((await request(app).post(`/api/events/${event.id}/book`)).status).toBe(401);
   });
 });
+
+describe('admins and booking', () => {
+  it('does not let an admin book, and changes nothing', async () => {
+    const admin = await createUser('ADMIN');
+
+    const response = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', admin.auth)
+      .send({ tickets: 1 });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Admins manage events and cannot book tickets');
+    expect(await seatsNow()).toBe(10);
+    expect(await db.booking.count()).toBe(0);
+  });
+});

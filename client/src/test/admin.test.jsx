@@ -99,3 +99,21 @@ describe('admin controls', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('cannot be deleted');
   });
 });
+
+describe('booking is not offered to admins', () => {
+  it('shows no Book button and no My Bookings link', async () => {
+    fakeApi(list);
+    renderApp('/', admin);
+
+    await screen.findByRole('heading', { name: 'Rock Night' });
+    expect(screen.queryByRole('button', { name: 'Book' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My Bookings' })).not.toBeInTheDocument();
+  });
+
+  it('sends an admin who opens My Bookings back to the events', async () => {
+    fakeApi(list);
+    renderApp('/bookings', admin);
+
+    expect(await screen.findByRole('heading', { name: 'Upcoming events' })).toBeInTheDocument();
+  });
+});
