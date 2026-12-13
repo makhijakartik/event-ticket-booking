@@ -1,5 +1,5 @@
 const { AppError } = require('../shared/errors');
-const { toPublicEvent, toEventData } = require('./event.mapper');
+const { toPublicEvent, toEventData, toPaise } = require('./event.mapper');
 
 /** Turns database constraint errors into messages the client can act on. */
 function toAppError(error) {
@@ -14,10 +14,29 @@ function toAppError(error) {
 /**
  * Event management rules.
  *
- * @param {{ db: import('@prisma/client').PrismaClient }} dependencies
+ * @param {{ db: import('@prisma/client').PrismaClient, now: () => Date }} dependencies
  */
-function createEventService({ db }) {
+function createEventService({ db, now }) {
   return {
+    /** Upcoming events matching the filters, soonest first. */
+    async search({ name, venue, category, from, to, minPrice, maxPrice } = {}) {
+      const events = await db.event.findMany({
+        where: {
+          // The database collation makes "contains" ignore letter case.
+          name: name && { contains: name },
+          venue: venue && { contains: venue },
+          category,
+          startsAt: { gt: now(), gte: from, lte: to },
+          pricePaise: {
+            gte: minPrice === undefined ? undefined : toPaise(minPrice),
+            lte: maxPrice === undefined ? undefined : toPaise(maxPrice),
+          },
+        },
+        orderBy: { startsAt: 'asc' },
+      });
+      return events.map(toPublicEvent);
+    },
+
     async create(input) {
       try {
         return toPublicEvent(await db.event.create({ data: toEventData(input) }));

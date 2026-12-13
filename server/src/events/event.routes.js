@@ -2,11 +2,20 @@ const { Router } = require('express');
 const { validate } = require('../shared/validate');
 const { parseId } = require('../shared/parseId');
 const { createEventSchema, updateEventSchema } = require('./event.schemas');
+const { searchSchema } = require('./search.schema');
 
 /** HTTP layer for /api/events. Every route needs a logged-in user. */
 function createEventRouter({ eventService, authenticate, requireAdmin }) {
   const router = Router();
   router.use(authenticate);
+
+  router.get('/', async (req, res) => {
+    res.json({ events: await eventService.search() });
+  });
+
+  router.get('/search', async (req, res) => {
+    res.json({ events: await eventService.search(validate(searchSchema, req.query)) });
+  });
 
   router.post('/', requireAdmin, async (req, res) => {
     const event = await eventService.create(validate(createEventSchema, req.body));
