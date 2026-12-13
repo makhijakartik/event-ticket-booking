@@ -7,6 +7,7 @@ const money = new Intl.NumberFormat('en-IN', {
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
 export const formatMoney = (rupees) => (rupees === 0 ? 'Free' : money.format(rupees));
+export const formatRevenue = (rupees) => money.format(rupees);
 export const formatDateTime = (value) => dateTime.format(new Date(value));
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 

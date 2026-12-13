@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import Alert from '../components/Alert';
 import TicketsDialog from '../components/TicketsDialog';
-import { capitalise, formatDateTime } from '../lib/format';
+import { capitalise, formatDateTime, formatRevenue } from '../lib/format';
 
 /** The admin's record of events that have already started. */
 export default function HistoryPage() {
@@ -28,7 +28,7 @@ export default function HistoryPage() {
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="border-b border-slate-200 text-xs text-slate-500 uppercase">
               <tr>
-                {['Event', 'Date', 'Venue', 'Seats sold', ''].map((heading, index) => (
+                {['Event', 'Date', 'Venue', 'Seats sold', 'Revenue', ''].map((heading, index) => (
                   <th key={index} className="px-4 py-3">
                     {heading}
                   </th>
@@ -49,6 +49,7 @@ export default function HistoryPage() {
                   <td className="px-4 font-semibold">
                     {event.seatsSold} of {event.totalSeats}
                   </td>
+                  <td className="px-4 font-semibold">{formatRevenue(event.revenue)}</td>
                   <td className="px-4 text-right">
                     <button className="btn-secondary" onClick={() => setViewing(event)}>
                       View tickets

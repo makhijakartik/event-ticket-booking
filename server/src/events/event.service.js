@@ -97,7 +97,7 @@ function createEventService({ db, now }) {
       return events.map(toPublicEvent);
     },
 
-    /** Events that have started, latest first, with how many seats were sold. */
+    /** Events that have started, latest first, with seats sold and money taken. */
     async history() {
       const events = await db.event.findMany({
         where: { startsAt: { lte: now() } },
@@ -107,12 +107,13 @@ function createEventService({ db, now }) {
       const sales = await db.booking.groupBy({
         by: ['eventId'],
         where: { status: 'CONFIRMED', eventId: { in: events.map((event) => event.id) } },
-        _sum: { tickets: true },
+        // totalPaise is what was paid at the time, whatever the price is now.
+        _sum: { tickets: true, totalPaise: true },
       });
-      const sold = new Map(sales.map((row) => [row.eventId, row._sum.tickets]));
+      const salesByEvent = new Map(sales.map((row) => [row.eventId, row._sum]));
 
       return events.map(({ id, code, name, venue, category, startsAt, pricePaise, seatsAvailable }) => {
-        const seatsSold = sold.get(id) ?? 0;
+        const seatsSold = salesByEvent.get(id)?.tickets ?? 0;
         return {
           id,
           code,
@@ -123,6 +124,7 @@ function createEventService({ db, now }) {
           price: toRupees(pricePaise),
           seatsSold,
           totalSeats: seatsSold + seatsAvailable,
+          revenue: toRupees(Number(salesByEvent.get(id)?.totalPaise ?? 0)),
         };
       });
     },
