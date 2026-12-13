@@ -60,6 +60,13 @@ export default function BookingsPage() {
                   {booking.seats && ` · ${booking.seats.join(', ')}`} · Booked{' '}
                   {formatDateTime(booking.bookedAt)}
                 </p>
+                <ul className="mt-2 flex flex-wrap gap-1" aria-label="Ticket IDs">
+                  {booking.ticketIds?.map((id) => (
+                    <li key={id} className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
+                      {id}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <p className="text-lg font-black">{formatMoney(booking.totalPrice)}</p>
               <span

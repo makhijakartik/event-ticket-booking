@@ -7,6 +7,7 @@ import EventCard from '../components/EventCard';
 import EventForm from '../components/EventForm';
 import SearchFilters from '../components/SearchFilters';
 import SeatMapDialog from '../components/SeatMapDialog';
+import TicketsDialog from '../components/TicketsDialog';
 import { toSearchQuery } from '../lib/searchQuery';
 import { useEvents } from './useEvents';
 
@@ -68,6 +69,9 @@ export default function EventsPage() {
           <EventCard key={event.id} event={event} onBook={isAdmin ? undefined : () => open('book', event)}>
             {isAdmin && (
               <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                <button className="btn-secondary col-span-3" onClick={() => open('tickets', event)}>
+                  View tickets
+                </button>
                 <button className="btn-secondary px-2" onClick={() => open('form', event)}>
                   Edit
                 </button>
@@ -83,6 +87,7 @@ export default function EventsPage() {
         ))}
       </div>
       {dialog?.type === 'book' && <Booking event={dialog.event} onClose={close} onBooked={done} />}
+      {dialog?.type === 'tickets' && <TicketsDialog event={dialog.event} onClose={close} />}
       {dialog?.type === 'form' && <EventForm event={dialog.event} onClose={close} onSaved={done} />}
       {dialog?.type === 'seats' && <AddSeatsDialog event={dialog.event} onClose={close} onSaved={done} />}
     </div>

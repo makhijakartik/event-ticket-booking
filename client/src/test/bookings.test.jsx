@@ -26,7 +26,9 @@ describe('My Bookings page', () => {
     });
     renderApp('/bookings', user);
 
-    const [active, cancelled] = await screen.findAllByRole('listitem');
+    const [active, cancelled] = (await screen.findAllByRole('heading', { name: 'Rock Night' })).map(
+      (heading) => heading.closest('li'),
+    );
     expect(active).toHaveTextContent('₹1,000');
     expect(within(active).getByRole('button', { name: 'Cancel booking' })).toBeEnabled();
     expect(cancelled).toHaveTextContent('Cancelled');
