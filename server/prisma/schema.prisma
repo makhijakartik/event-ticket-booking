@@ -29,6 +29,8 @@ enum SeatingType {
 }
 
 enum BookingStatus {
+  // Held while the customer pays; removed if payment does not happen.
+  PENDING
   CONFIRMED
   CANCELLED
 }
@@ -63,6 +65,7 @@ model Booking {
   status         BookingStatus @default(CONFIRMED)
   bookedAt       DateTime      @default(now())
   idempotencyKey String?
+  expiresAt      DateTime?
   tierId         Int?
   tier           Tier?         @relation(fields: [tierId], references: [id], onDelete: Restrict)
   // What was chosen, used to recognise a repeated request.
@@ -75,6 +78,7 @@ model Booking {
   event          Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
   @@unique([userId, idempotencyKey])
+  @@index([status, expiresAt])
 }
 
 /// A price level of a tiered event, or a section of a seat map.

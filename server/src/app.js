@@ -7,6 +7,7 @@ const { createEventService } = require('./events/event.service');
 const { createEventRouter } = require('./events/event.routes');
 const { createBookingService } = require('./bookings/booking.service');
 const { createBookingRouter } = require('./bookings/booking.routes');
+const { createHoldService } = require('./bookings/hold.service');
 const { errorHandler } = require('./shared/errorHandler');
 
 /**
@@ -36,8 +37,13 @@ function createApp({
   const guards = createAuthMiddleware({ jwtSecret });
   const eventService = createEventService({ db, now });
   const bookingService = createBookingService({ db, now });
-  app.use('/api/events', createEventRouter({ eventService, bookingService, ...guards }));
-  app.use('/api/bookings', createBookingRouter({ bookingService, ...guards }));
+  const holdService = createHoldService({ db, now, bookingService });
+  app.use(['/api/events', '/api/bookings'], async (req, res, next) => {
+    await holdService.releaseExpired();
+    next();
+  });
+  app.use('/api/events', createEventRouter({ eventService, bookingService, holdService, ...guards }));
+  app.use('/api/bookings', createBookingRouter({ bookingService, holdService, ...guards }));
 
   app.use(errorHandler);
   return app;

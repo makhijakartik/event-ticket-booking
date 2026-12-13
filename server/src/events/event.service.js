@@ -136,7 +136,12 @@ function createEventService({ db, now }) {
         include: {
           tiers: {
             orderBy: { id: 'asc' },
-            include: { seats: { orderBy: [{ row: 'asc' }, { number: 'asc' }] } },
+            include: {
+              seats: {
+                orderBy: [{ row: 'asc' }, { number: 'asc' }],
+                include: { booking: { select: { status: true } } },
+              },
+            },
           },
         },
       });
@@ -153,6 +158,7 @@ function createEventService({ db, now }) {
           number: seat.number,
           label: seatLabel(seat),
           available: seat.bookingId === null,
+          ...(seat.booking?.status === 'PENDING' && { held: true }),
         })),
       }));
     },

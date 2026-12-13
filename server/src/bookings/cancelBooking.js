@@ -31,4 +31,4 @@ async function cancelInTransaction(tx, booking) {
   await releasePlaces(tx, booking);
 }
 
-module.exports = { cancelInTransaction };
+module.exports = { cancelInTransaction, releasePlaces };

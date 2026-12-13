@@ -9,6 +9,7 @@ const { bookSchema, idempotencyKeySchema } = require('../bookings/booking.schema
 function createEventRouter({
   eventService,
   bookingService,
+  holdService,
   authenticate,
   requireAdmin,
   forbidAdmin,
@@ -46,17 +47,22 @@ function createEventRouter({
     res.json({ event: await eventService.addSeats(id, validate(addSeatsSchema, req.body)) });
   });
 
-  router.post('/:id/book', forbidAdmin, async (req, res) => {
+  /** What "book" and "hold" are asked for is read the same way. */
+  function bookingRequest(req) {
     const eventId = parseId(req.params.id, 'Event');
     const selection = validate(bookSchema, req.body);
-    const idempotencyKey = validate(idempotencyKeySchema, req.get('Idempotency-Key') || '');
-    const { booking, replayed } = await bookingService.book({
-      userId: req.user.id,
-      eventId,
-      ...selection,
-      idempotencyKey: idempotencyKey || undefined,
-    });
+    const key = validate(idempotencyKeySchema, req.get('Idempotency-Key') || '');
+    return { userId: req.user.id, eventId, ...selection, idempotencyKey: key || undefined };
+  }
+
+  router.post('/:id/book', forbidAdmin, async (req, res) => {
+    const { booking, replayed } = await bookingService.book(bookingRequest(req));
     res.status(replayed ? 200 : 201).json({ booking });
+  });
+
+  router.post('/:id/hold', forbidAdmin, async (req, res) => {
+    const { hold, replayed } = await holdService.hold(bookingRequest(req));
+    res.status(replayed ? 200 : 201).json({ hold });
   });
 
   router.put('/:id', requireAdmin, async (req, res) => {

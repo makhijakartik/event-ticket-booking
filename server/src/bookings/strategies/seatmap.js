@@ -18,6 +18,20 @@ async function findSeats(db, eventId, seatIds) {
 
 const nameOf = (seat) => `${seat.tier.name} ${seatLabel(seat)}`;
 
+/** Says whether the unavailable seats are sold or only being paid for. */
+async function takenError(tx, rows, seats) {
+  const pending = await tx.booking.findMany({
+    where: { id: { in: rows.map((row) => row.bookingId) }, status: 'PENDING' },
+    select: { id: true },
+  });
+  const held = new Set(pending.map((booking) => booking.id));
+  const taken = new Set(rows.map((row) => row.id));
+  const names = seats.filter((seat) => taken.has(seat.id)).map(nameOf).join(', ');
+  const soldAlready = rows.some((row) => !held.has(row.bookingId));
+  const reason = soldAlready ? 'Already booked' : 'Being paid for by someone else';
+  return new AppError(409, `${reason}: ${names}`);
+}
+
 /** Reduces each section by the seats taken and returns their total price. */
 async function takeFromTiers(tx, seats) {
   const perTier = new Map();
@@ -58,11 +72,8 @@ async function bookSeats({ db, now, event, request }) {
     const replay = await findReplay(tx, request, selection);
     if (replay) return { booking: replay, replayed: true };
 
-    const taken = new Set(locked.filter((row) => row.bookingId !== null).map((row) => row.id));
-    if (taken.size > 0) {
-      const names = seats.filter((seat) => taken.has(seat.id)).map(nameOf);
-      throw new AppError(409, `Already booked: ${names.join(', ')}`);
-    }
+    const taken = locked.filter((row) => row.bookingId !== null);
+    if (taken.length > 0) throw await takenError(tx, taken, seats);
 
     const totalPaise = await takeFromTiers(tx, seats);
     await takeFromEvent(tx, event.id, ids.length);

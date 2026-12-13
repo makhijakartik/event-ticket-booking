@@ -11,6 +11,7 @@ function toPublicBooking(booking) {
     ...(tier && { tierName: tier.name }),
     ...(seatLabels && { seats: seatLabels.split('\n') }),
     ticketIds: booking.issuedTickets.map((ticket) => ticket.code),
+    ...(booking.status === 'PENDING' && { expiresAt: booking.expiresAt }),
   };
 }
 

@@ -2,7 +2,7 @@ const { Router } = require('express');
 const { parseId } = require('../shared/parseId');
 
 /** HTTP layer for /api/bookings. */
-function createBookingRouter({ bookingService, authenticate }) {
+function createBookingRouter({ bookingService, holdService, authenticate }) {
   const router = Router();
   router.use(authenticate);
 
@@ -13,6 +13,17 @@ function createBookingRouter({ bookingService, authenticate }) {
   router.post('/:id/cancel', async (req, res) => {
     const bookingId = parseId(req.params.id, 'Booking');
     res.json({ booking: await bookingService.cancel({ userId: req.user.id, bookingId }) });
+  });
+
+  router.post('/:id/pay', async (req, res) => {
+    const bookingId = parseId(req.params.id, 'Booking');
+    res.json({ booking: await holdService.pay({ userId: req.user.id, bookingId }) });
+  });
+
+  router.post('/:id/release', async (req, res) => {
+    const bookingId = parseId(req.params.id, 'Booking');
+    await holdService.release({ userId: req.user.id, bookingId });
+    res.status(204).end();
   });
 
   return router;

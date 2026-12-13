@@ -34,10 +34,20 @@ function createBookingService({ db, now }) {
     }
   }
 
+  /** Adds that places may free up, when some are only held for payment. */
+  async function explainHolds(error, eventId) {
+    const soldOut = /sold out|seats? left/.test(error.message);
+    if (soldOut && (await db.booking.count({ where: { eventId, status: 'PENDING' } }))) {
+      return new AppError(409, `${error.message}. Some are held for payment and may free up`);
+    }
+    return error;
+  }
+
   return {
     async listForUser(userId) {
       const bookings = await db.booking.findMany({
-        where: { userId },
+        // Holds awaiting payment are not bookings yet.
+        where: { userId, status: { not: 'PENDING' } },
         orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
         include: {
           ...BOOKING_DETAILS,
@@ -78,10 +88,18 @@ function createBookingService({ db, now }) {
       return toPublicBooking({ ...booking, status: 'CANCELLED' });
     },
 
-    /** @returns {Promise<{ booking: object, replayed: boolean }>} */
+    /**
+     * Takes the places. With "request.expiresAt" the result is a hold.
+     *
+     * @returns {Promise<{ booking: object, replayed: boolean }>}
+     */
     async book(request) {
-      const { booking, replayed } = await retryOnConflict(() => attemptBooking(request));
-      return { booking: toPublicBooking(booking), replayed };
+      try {
+        const { booking, replayed } = await retryOnConflict(() => attemptBooking(request));
+        return { booking: toPublicBooking(booking), replayed };
+      } catch (error) {
+        throw await explainHolds(error, request.eventId);
+      }
     },
   };
 }

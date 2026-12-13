@@ -20,7 +20,10 @@ async function findReplay(client, { userId, eventId, idempotencyKey }, selection
   return booking;
 }
 
-/** Saves a confirmed booking together with its ticket IDs. */
+/**
+ * Saves a booking. With "expiresAt" it is only a hold awaiting payment, and gets
+ * no ticket IDs yet; otherwise it is confirmed with its IDs.
+ */
 const createBooking = (tx, request, data) =>
   tx.booking.create({
     data: {
@@ -28,7 +31,9 @@ const createBooking = (tx, request, data) =>
       eventId: request.eventId,
       idempotencyKey: request.idempotencyKey,
       ...data,
-      issuedTickets: { createMany: { data: newTickets(data.tickets, data.seatLabels) } },
+      ...(request.expiresAt
+        ? { status: 'PENDING', expiresAt: request.expiresAt }
+        : { issuedTickets: { createMany: { data: newTickets(data.tickets, data.seatLabels) } } }),
     },
     include: BOOKING_DETAILS,
   });

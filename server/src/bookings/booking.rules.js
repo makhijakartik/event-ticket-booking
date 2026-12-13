@@ -31,6 +31,7 @@ function assertCancellable(booking, userId, now) {
   if (!booking) throw new AppError(404, 'Booking not found');
   if (booking.userId !== userId) throw new AppError(403, 'You can only cancel your own bookings');
   if (booking.status === 'CANCELLED') throw new AppError(409, 'This booking is already cancelled');
+  if (booking.status === 'PENDING') throw new AppError(409, 'Complete or cancel the payment first');
   assertNotStarted(booking.event, now);
 }
 
