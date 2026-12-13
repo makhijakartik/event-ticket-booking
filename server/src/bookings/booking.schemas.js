@@ -6,4 +6,6 @@ const bookSchema = z.object({
   tickets: z.number({ error: MESSAGE }).int(MESSAGE).min(1, MESSAGE),
 });
 
-module.exports = { bookSchema };
+const idempotencyKeySchema = z.string().max(64, 'Idempotency-Key is too long').optional();
+
+module.exports = { bookSchema, idempotencyKeySchema };

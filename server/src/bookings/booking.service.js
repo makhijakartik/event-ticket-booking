@@ -1,3 +1,4 @@
+const { AppError } = require('../shared/errors');
 const { assertBookable } = require('./booking.rules');
 const { toPublicBooking } = require('./booking.mapper');
 const { retryOnConflict, VersionConflict } = require('../shared/optimistic');
@@ -14,12 +15,28 @@ const TRANSACTION_OPTIONS = { maxWait: 10000, timeout: 10000 };
  * @param {{ db: import('@prisma/client').PrismaClient, now: () => Date }} dependencies
  */
 function createBookingService({ db, now }) {
-  async function attemptBooking({ userId, eventId, tickets }) {
+  /** The earlier booking made with this key, if this request is a repeat. */
+  async function findReplay({ userId, eventId, tickets, idempotencyKey }) {
+    if (!idempotencyKey) return null;
+    const booking = await db.booking.findUnique({
+      where: { userId_idempotencyKey: { userId, idempotencyKey } },
+    });
+    if (booking && (booking.eventId !== eventId || booking.tickets !== tickets)) {
+      throw new AppError(409, 'This Idempotency-Key was used for a different booking');
+    }
+    return booking;
+  }
+
+  async function attemptBooking(request) {
+    const { userId, eventId, tickets, idempotencyKey } = request;
     // Read outside the transaction so every retry sees the latest committed row.
     const event = await db.event.findUnique({ where: { id: eventId } });
+    // Looked up after the event, so a repeat is never answered with "sold out".
+    const replay = await findReplay(request);
+    if (replay) return { booking: replay, replayed: true };
     assertBookable(event, tickets, now());
 
-    return db.$transaction(async (tx) => {
+    const booking = await db.$transaction(async (tx) => {
       const { count } = await tx.event.updateMany({
         where: { id: eventId, version: event.version },
         data: { seatsAvailable: { decrement: tickets }, version: { increment: 1 } },
@@ -32,15 +49,19 @@ function createBookingService({ db, now }) {
           eventId,
           tickets,
           totalPaise: BigInt(event.pricePaise) * BigInt(tickets),
+          idempotencyKey,
           bookedAt: now(),
         },
       });
     }, TRANSACTION_OPTIONS);
+    return { booking, replayed: false };
   }
 
   return {
+    /** @returns {Promise<{ booking: object, replayed: boolean }>} */
     async book(request) {
-      return toPublicBooking(await retryOnConflict(() => attemptBooking(request)));
+      const { booking, replayed } = await retryOnConflict(() => attemptBooking(request));
+      return { booking: toPublicBooking(booking), replayed };
     },
   };
 }

@@ -3,7 +3,7 @@ const { validate } = require('../shared/validate');
 const { parseId } = require('../shared/parseId');
 const { createEventSchema, updateEventSchema, addSeatsSchema } = require('./event.schemas');
 const { searchSchema } = require('./search.schema');
-const { bookSchema } = require('../bookings/booking.schemas');
+const { bookSchema, idempotencyKeySchema } = require('../bookings/booking.schemas');
 
 /** HTTP layer for /api/events. Every route needs a logged-in user. */
 function createEventRouter({ eventService, bookingService, authenticate, requireAdmin }) {
@@ -32,8 +32,14 @@ function createEventRouter({ eventService, bookingService, authenticate, require
   router.post('/:id/book', async (req, res) => {
     const eventId = parseId(req.params.id, 'Event');
     const { tickets } = validate(bookSchema, req.body);
-    const booking = await bookingService.book({ userId: req.user.id, eventId, tickets });
-    res.status(201).json({ booking });
+    const idempotencyKey = validate(idempotencyKeySchema, req.get('Idempotency-Key') || '');
+    const { booking, replayed } = await bookingService.book({
+      userId: req.user.id,
+      eventId,
+      tickets,
+      idempotencyKey: idempotencyKey || undefined,
+    });
+    res.status(replayed ? 200 : 201).json({ booking });
   });
 
   router.put('/:id', requireAdmin, async (req, res) => {
