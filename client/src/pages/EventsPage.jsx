@@ -29,7 +29,10 @@ export default function EventsPage() {
     setActionError('');
     setDialog({ type, event });
   }
-  const close = () => setDialog(null);
+  const close = () => {
+    setDialog(null);
+    reload();
+  };
 
   function done(message) {
     close();

@@ -17,6 +17,9 @@ export function useEvents(query) {
 
   useEffect(() => {
     reload();
+    // Seat counts change as others hold and release places.
+    const timer = setInterval(reload, 3000);
+    return () => clearInterval(timer);
   }, [reload]);
 
   return { ...state, reload };

@@ -5,6 +5,7 @@ import { newKey } from '../lib/idempotencyKey';
 import Alert from './Alert';
 import AlreadyBooked from './AlreadyBooked';
 import BookingFooter from './BookingFooter';
+import Checkout from './Checkout';
 import Field from './Field';
 import Modal from './Modal';
 
@@ -17,6 +18,8 @@ export default function BookDialog({ event, onClose, onBooked }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(newKey);
+  // Set once the places are reserved and payment has started.
+  const [hold, setHold] = useState(null);
   const count = Number(tickets);
   const tier = tiered ? event.tiers.find((t) => t.id === tierId) : null;
   const price = tier ? tier.price : event.price;
@@ -26,16 +29,32 @@ export default function BookDialog({ event, onClose, onBooked }) {
     setError('');
     setBusy(true);
     try {
-      await api(`/events/${event.id}/book`, {
+      const reserved = await api(`/events/${event.id}/hold`, {
         method: 'POST',
         body: { tickets: count, ...(tiered && { tierId }) },
         headers: { 'Idempotency-Key': key },
       });
-      onBooked(`Booked ${plural(count, 'ticket')} for ${event.name}.`);
+      setHold(reserved.hold);
     } catch (failure) {
       setError(failure.message);
       setBusy(false);
     }
+  }
+
+  if (hold) {
+    return (
+      <Checkout
+        hold={hold}
+        event={event}
+        onPaid={() => onBooked(`Booked ${plural(count, 'ticket')} for ${event.name}.`)}
+        onClose={onClose}
+        onRetry={() => {
+          setHold(null);
+          setBusy(false);
+          setKey(newKey());
+        }}
+      />
+    );
   }
 
   return (

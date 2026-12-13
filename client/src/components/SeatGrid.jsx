@@ -15,8 +15,11 @@ export default function SeatGrid({ tier, selected, onToggle }) {
             <div key={seats[0].row} className="flex gap-1">
               {seats.map((seat) => {
                 const chosen = selected.includes(seat.id);
+                const state = seat.held ? 'held' : 'booked';
                 const look = !seat.available
-                  ? 'cursor-not-allowed bg-slate-300 text-slate-500'
+                  ? seat.held
+                    ? 'cursor-not-allowed bg-amber-300 text-amber-900'
+                    : 'cursor-not-allowed bg-slate-300 text-slate-500'
                   : chosen
                     ? 'cursor-pointer bg-rose-600 text-white'
                     : 'cursor-pointer border border-emerald-500 text-emerald-700 hover:bg-emerald-50';
@@ -26,7 +29,7 @@ export default function SeatGrid({ tier, selected, onToggle }) {
                     type="button"
                     disabled={!seat.available}
                     aria-pressed={chosen}
-                    aria-label={`${tier.name} ${seat.label}${seat.available ? '' : ', booked'}`}
+                    aria-label={`${tier.name} ${seat.label}${seat.available ? '' : `, ${state}`}`}
                     className={`h-8 w-8 rounded-md text-[10px] font-semibold ${look}`}
                     onClick={() => onToggle(seat.id)}
                   >
