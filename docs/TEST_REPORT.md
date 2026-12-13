@@ -1,6 +1,6 @@
 # Test report
 
-Generated on 2026-12-13 from the code at commit `6784e69`. Backend tests run against a real MySQL database.
+Generated on 2026-12-13 from the code at commit `71688be`. Backend tests run against a real MySQL database.
 
 | Suite | Files | Tests | Passed | Failed |
 | --- | --- | --- | --- | --- |
