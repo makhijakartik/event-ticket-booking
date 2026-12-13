@@ -224,7 +224,7 @@ On a phone:
 
 ### Tool used
 
-**Claude Code** (Anthropic's command-line assistant, mainly the Claude Sonnet 5.5 model). The full session is in [prompts/](prompts/). Every commit it helped with names it as co-author.
+**Claude Code** (Anthropic's command-line assistant, mainly the Claude Sonnet 5.5 model). The full session is in [prompts/](prompts/).
 
 ### How I used it
 
